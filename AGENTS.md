@@ -116,6 +116,8 @@ cargo run
 ### Pitfalls & lessons (dated format)
 - [2026-10-17] GUI verification — the agent's shell runs on an isolated desktop: `EnumWindows`/`MainWindowHandle` see no window at all (not even the IDE), so "no window found" proves nothing. Verify visually by running a probe script on the interactive desktop (`schtasks /Create ... /IT` + `/Run`, then delete the task) that dumps the app's windows and saves a screenshot. Exit code `0xc000013a` in the user's terminal = Ctrl+C / console closed, not a crash.
 - [2026-10-17] `schtasks /Create /TR` limit — Windows Task Scheduler truncates `/TR` command strings exceeding 261 characters. Keep interactive GUI capture scripts self-contained with zero CLI arguments to avoid path truncation.
+- [2026-12-07] WiX Toolset v7 (dotnet global tool) — `wix build` fails with `WIX7015` until the Open Source Maintenance Fee EULA is accepted (`wix eula accept wix7`). Accepting it is the user's decision: never run it on their behalf; ask, or offer WiX 5 (no OSMF EULA, same v4 schema). A fresh shell is needed for `wix`/`dotnet` to be on PATH after install — otherwise call `%USERPROFILE%\.dotnet\tools\wix.exe` by full path.
+- [2026-12-07] Release step 4 deploy path — on a machine where `D:\Installation\Outils\cuty-ssh` does not exist (D: may be read-only install media), stage the smoke-test exe in `dist\vX.Y.Z\` (exe/msi/zip are git-ignored), verify its SHA-256 against the release exe, and still wait for the user's explicit OK before `gh release create`.
 
 ### References
 - Built-in Illustrated User Guide: `src/ui/help_modal.rs` (`📖 Help / Aide` button in top toolbar)
