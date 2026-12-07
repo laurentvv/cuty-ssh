@@ -10,8 +10,8 @@
 [![CI Status](https://img.shields.io/github/actions/workflow/status/laurentvv/cuty-ssh/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/laurentvv/cuty-ssh/actions)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024_Edition-f74c00?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows_10_%2F_11_(x64)-0078d4?style=flat-square&logo=windows)](https://github.com/laurentvv/cuty-ssh/releases)
-[![GUI](https://img.shields.io/badge/GUI-egui_0.37_(DirectX_12)-8a2be2?style=flat-square)](https://github.com/emilk/egui)
-[![SSH Engine](https://img.shields.io/badge/SSH2-russh_0.64-2ea043?style=flat-square)](https://crates.io/crates/russh)
+[![GUI](https://img.shields.io/badge/GUI-egui_0.38_(DirectX_12)-8a2be2?style=flat-square)](https://github.com/emilk/egui)
+[![SSH Engine](https://img.shields.io/badge/SSH2-russh_0.66-2ea043?style=flat-square)](https://crates.io/crates/russh)
 [![Bilingual](https://img.shields.io/badge/UI-English_%2F_Fran%C3%A7ais-ffb703?style=flat-square)](#5-bilingual-ui-en--fr--in-app-illustrated-user-guide--help)
 [![License: MIT](https://img.shields.io/badge/License-MIT-success?style=flat-square)](LICENSE)
 
@@ -85,7 +85,7 @@ It bridges the gap between the classic **PuTTY / KiTTY** ecosystem and modern **
 
 | Capability | Classic PuTTY / KiTTY | Windows Terminal + `ssh.exe` | **Cuty-SSH (`v0.11.2`)** |
 | :--- | :---: | :---: | :---: |
-| **Pure Rust Async SSH2 Engine (`russh`)** | ❌ C legacy | ❌ External process | ✅ **Built-in (`russh 0.65`)** |
+| **Pure Rust Async SSH2 Engine (`russh`)** | ❌ C legacy | ❌ External process | ✅ **Built-in (`russh 0.66`)** |
 | **Native PuTTY `.ppk` v2 & v3 (Argon2id) Keys** | ✅ | ❌ Requires conversion | ✅ **Direct load & inspection** |
 | **Cuty Agent (integrated SSH agent, Pageant replacement)** | External `pageant.exe` | OpenSSH Agent only | ✅ **Built-in Cuty Agent + Pageant/WM_COPYDATA & OpenSSH Agent fallbacks** |
 | **1-Click `ssh-copy-id` + Auto Password ➡ Key Switch** | ❌ | ❌ Manual CLI | ✅ **1-Click button + auto profile migration** |
@@ -138,7 +138,7 @@ Provisioning a brand-new Linux server typically requires logging in with a passw
 ---
 
 ### 2. Multi-Protocol Engine, Bastion (`ProxyJump`) & Security Vault
-- **SSH2** (`russh 0.65`): PTY + interactive shell, public-key (`.ppk` / OpenSSH / OpenSSH `-cert.pub` certificates), Pageant & Windows OpenSSH Agent, Password, Keyboard-Interactive (PAM / 2FA / TOTP), SSH Agent Forwarding, Keepalive, and **Local (`-L`) / Remote (`-R`) Port Forwarding** tunnels.
+- **SSH2** (`russh 0.66`): PTY + interactive shell, public-key (`.ppk` / OpenSSH / OpenSSH `-cert.pub` certificates), Pageant & Windows OpenSSH Agent, Password, Keyboard-Interactive (PAM / 2FA / TOTP), SSH Agent Forwarding, Keepalive, and **Local (`-L`) / Remote (`-R`) Port Forwarding** tunnels.
 
 #### SSH Bastion / Jump Host (`-J` / `ProxyJump`)
 Connect to isolated private or DMZ servers transparently through an intermediate SSH Bastion host using encrypted `direct-tcpip` stream tunneling (`russh::client::connect_stream`):
@@ -432,7 +432,7 @@ The compiled executable is generated at `target/release/cuty-ssh.exe`.
 
 | Module | File | Responsibility |
 | :--- | :--- | :--- |
-| **Entrypoint & CLI Launcher** | [`src/main.rs`](src/main.rs) | Universal CLI connection launcher (`CliTarget` ad-hoc SSH/SFTP/Telnet/Shell, URI scheme router, PuTTY compatibility flags), parent console attacher, native `eframe 0.37` viewport bootstrap (`1320×820`), DirectX 12 `wgpu` backend, Tokio runtime setup, and test suite. |
+| **Entrypoint & CLI Launcher** | [`src/main.rs`](src/main.rs) | Universal CLI connection launcher (`CliTarget` ad-hoc SSH/SFTP/Telnet/Shell, URI scheme router, PuTTY compatibility flags), parent console attacher, native `eframe 0.38` viewport bootstrap (`1320×820`), DirectX 12 `wgpu` backend, Tokio runtime setup, and test suite. |
 | **Config, DPAPI Vault & Audit Storage** | [`src/config/mod.rs`](src/config/mod.rs) | `SessionProfile`, `AppConfig`, `UiLanguage` (`English` / `French`), Windows DPAPI encryption (`CryptProtectData`), TOFU `known_hosts.json` store, `AuditLogEntry` append-only engine, Edge Gateway presets, `~/.ssh/config` parser, and Registry PuTTY importer. |
 | **PuTTY `.ppk`, Agents & `ssh-copy-id`** | [`src/ssh/mod.rs`](src/ssh/mod.rs), [`src/ssh/ppk.rs`](src/ssh/ppk.rs), [`src/ssh/agent.rs`](src/ssh/agent.rs), [`src/ssh/agent_server.rs`](src/ssh/agent_server.rs), [`src/ssh/agent_wmcopydata.rs`](src/ssh/agent_wmcopydata.rs) | `.ppk` v2/v3 & OpenSSH/PEM/`.pub` inspection, `zeroize`-hardened decoding, `.ppk` v3 encoder, Primary Key resolver/generator, `ssh-copy-id` POSIX script builder, and **Cuty Agent**, the native integrated agent (ssh-agent core, user-DACL named pipe `\\.\pipe\cuty-agent.<user>`, WM_COPYDATA Pageant window). |
 | **VT100 Terminal Engine & Fast Selection** | [`src/terminal/mod.rs`](src/terminal/mod.rs) | `vte 0.15`-backed terminal grid, compact 1-byte bitflag `TerminalCell`, alternate screen (`?1049h`), 256-color/TrueColor SGR, scrollback, double-click word/token and triple-click line selection, search, and URL detection. |
@@ -440,7 +440,7 @@ The compiled executable is generated at `target/release/cuty-ssh.exe`.
 | **Async Protocols, Bastion & SFTP** | [`src/protocols/mod.rs`](src/protocols/mod.rs) | Async SSH2 (`russh`), `ProxyJump` (`direct-tcpip`), TOFU host key check, `DeployPublicKey` (`ssh-copy-id` exec channel), streaming SFTP (`russh-sftp`), Telnet RFC 854, Raw TCP, Windows ConPTY (`portable-pty`), live SSH telemetry, and IPv4 CIDR calculator. |
 | **Headless CLI Automation Engine** | [`src/protocols/cli.rs`](src/protocols/cli.rs) | `CliAction` dispatch (remote `exec`, `--sftp-put`/`--sftp-get` transfers, `--tunnel` port forwarding), unbuffered stdout/stderr streaming, OpenSSH-compatible exit-code propagation (255 on failure), and strict `--batch` mode. |
 | **SFTP Directory Mirror Engine** | [`src/protocols/mirror.rs`](src/protocols/mirror.rs) | One-way local ↔ remote directory synchronization: delta planning by size/mtime (with SFTP timestamp tolerance), local & remote tree walkers, and safe copy/delete execution plans. |
-| **Desktop UI & SysAdmin Cockpit** | [`src/ui/mod.rs`](src/ui/mod.rs) | `egui 0.37` / `eframe 0.37` desktop interface: bilingual EN/FR localization, interactive Cockpit dashboard, Command Palette (`Ctrl+K`), 1-click Password-to-Key migration, Fleet Health check, and Network Toolkit. |
+| **Desktop UI & SysAdmin Cockpit** | [`src/ui/mod.rs`](src/ui/mod.rs) | `egui 0.38` / `eframe 0.38` desktop interface: bilingual EN/FR localization, interactive Cockpit dashboard, Command Palette (`Ctrl+K`), 1-click Password-to-Key migration, Fleet Health check, and Network Toolkit. |
 | **Central Visual Theme** | [`src/ui/theme.rs`](src/ui/theme.rs) | Shared Dark-Tech palette (accent, surfaces, borders), spacing & corner-radius tokens, text styles, and embedded **Phosphor** icon font loading (`assets/fonts/Phosphor.ttf`). |
 | **Advanced Dual-Pane SFTP Client** | [`src/ui/sftp_client.rs`](src/ui/sftp_client.rs) | Dual-pane SFTP client (Bitvise SSH Client 9.66 & WinSCP 6.7 clean-room parity), external editor configuration with auto-upload file watcher, collision resolution modal, directory bookmarks (`📑`), interactive chmod permissions modal (`rwx` & octal), and transfer queues. |
 | **Batched Terminal & Split View** | [`src/ui/terminal_view.rs`](src/ui/terminal_view.rs) | Run-length batched terminal renderer, Horizontal/Vertical Split View panes, Broadcast Input mode, and VT key encoder. |

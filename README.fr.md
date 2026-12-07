@@ -10,8 +10,8 @@
 [![Statut CI](https://img.shields.io/github/actions/workflow/status/laurentvv/cuty-ssh/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/laurentvv/cuty-ssh/actions)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024_Edition-f74c00?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![Plateforme](https://img.shields.io/badge/Plateforme-Windows_10_%2F_11_(x64)-0078d4?style=flat-square&logo=windows)](https://github.com/laurentvv/cuty-ssh/releases)
-[![GUI](https://img.shields.io/badge/GUI-egui_0.37_(DirectX_12)-8a2be2?style=flat-square)](https://github.com/emilk/egui)
-[![Moteur SSH](https://img.shields.io/badge/SSH2-russh_0.64-2ea043?style=flat-square)](https://crates.io/crates/russh)
+[![GUI](https://img.shields.io/badge/GUI-egui_0.38_(DirectX_12)-8a2be2?style=flat-square)](https://github.com/emilk/egui)
+[![Moteur SSH](https://img.shields.io/badge/SSH2-russh_0.66-2ea043?style=flat-square)](https://crates.io/crates/russh)
 [![Bilingue](https://img.shields.io/badge/Interface-Fran%C3%A7ais_%2F_English-ffb703?style=flat-square)](#5-interface-bilingue-fr--en--guide-dutilisateur-illustr-intgr)
 [![Licence : MIT](https://img.shields.io/badge/Licence-MIT-success?style=flat-square)](LICENSE)
 
@@ -57,7 +57,7 @@ Il réconcilie l'écosystème classique **PuTTY / KiTTY** avec les méthodes de 
 
 | Fonctionnalité | PuTTY / KiTTY classique | Windows Terminal + `ssh.exe` | **Cuty-SSH (`v0.11.2`)** |
 | :--- | :---: | :---: | :---: |
-| **Moteur SSH2 pur Rust asynchrone (`russh`)** | ❌ Code C historique | ❌ Processus externe | ✅ **Intégré (`russh 0.65`)** |
+| **Moteur SSH2 pur Rust asynchrone (`russh`)** | ❌ Code C historique | ❌ Processus externe | ✅ **Intégré (`russh 0.66`)** |
 | **Clés PuTTY `.ppk` v2 & v3 (Argon2id) natives** | ✅ | ❌ Conversion requise | ✅ **Lecture & inspection directes** |
 | **Double Agent : Pageant + Windows OpenSSH Agent** | Pageant uniquement | OpenSSH Agent uniquement | ✅ **Interrogation des deux agents** |
 | **`ssh-copy-id` 1-clic + bascule auto mot de passe ➡ clé** | ❌ | ❌ Ligne de commande manuelle | ✅ **Bouton 1-clic + migration de profil** |
@@ -109,7 +109,7 @@ Le déploiement manuel d'une clé publique sur un nouveau serveur Linux implique
 ---
 
 ### 2. Moteur multi-protocoles, Bastion (`ProxyJump`) & Coffre de sécurité
-- **SSH2** (`russh 0.65`) : PTY et shell interactif, clé publique (`.ppk` / OpenSSH / certificats OpenSSH `-cert.pub`), Pageant & Windows OpenSSH Agent, mot de passe, clavier-interactif (PAM / 2FA / TOTP), transfert d'agent SSH, keepalive, et tunnels de redirection de ports locaux (`-L`) et distants (`-R`).
+- **SSH2** (`russh 0.66`) : PTY et shell interactif, clé publique (`.ppk` / OpenSSH / certificats OpenSSH `-cert.pub`), Pageant & Windows OpenSSH Agent, mot de passe, clavier-interactif (PAM / 2FA / TOTP), transfert d'agent SSH, keepalive, et tunnels de redirection de ports locaux (`-L`) et distants (`-R`).
 
 #### Bastion SSH / Hôte de rebond (`-J` / `ProxyJump`)
 Connectez-vous à vos serveurs privés ou en DMZ à travers un serveur intermédiaire Bastion grâce au tunnel de flux chiffré `direct-tcpip` :
@@ -354,13 +354,13 @@ L'exécutable compilé est généré dans `target/release/cuty-ssh.exe`.
 
 | Module | Fichier | Rôle & Responsabilité |
 | :--- | :--- | :--- |
-| **Point d'entrée & Fenêtre native** | [`src/main.rs`](src/main.rs) | Démarrage de la fenêtre native `eframe 0.37` (`1320×820`), moteur DirectX 12 `wgpu`, icône cyber-cat intégrée, runtime Tokio et tests d'intégration. |
+| **Point d'entrée & Fenêtre native** | [`src/main.rs`](src/main.rs) | Démarrage de la fenêtre native `eframe 0.38` (`1320×820`), moteur DirectX 12 `wgpu`, icône cyber-cat intégrée, runtime Tokio et tests d'intégration. |
 | **Configuration, Coffre DPAPI & Audit** | [`src/config/mod.rs`](src/config/mod.rs) | `SessionProfile`, `AppConfig`, bilinguisme `UiLanguage`, chiffrement Windows DPAPI (`CryptProtectData`), magasin TOFU `known_hosts.json`, moteur d'audit `AuditLogEntry`, préréglages Edge, importateur `~/.ssh/config` et PuTTY Registre. |
 | **Clés PuTTY `.ppk`, Agents & `ssh-copy-id`** | [`src/ssh/ppk.rs`](src/ssh/ppk.rs) | Inspection des clés `.ppk` v2/v3 et OpenSSH/PEM/`.pub`, décodage sécurisé par `zeroize`, encodeur `.ppk` v3, résolveur/générateur de clé principale, script POSIX `ssh-copy-id`, et clients Pageant / OpenSSH Agent. |
 | **Moteur de terminal VT100 & Sélection rapide** | [`src/terminal/mod.rs`](src/terminal/mod.rs) | Grille de terminal basée sur `vte 0.15`, attributs compacts `TerminalCell` sur 1 octet, écran alternatif (`?1049h`), couleurs 256/TrueColor, défilement historique, double-clic mot/token et triple-clic ligne, recherche et URLs. |
 | **Enregistreur & Lecteur Asciinema v2** | [`src/terminal/recording.rs`](src/terminal/recording.rs) | Moteur d'enregistrement `.cast` JSON Lines standard, parseur d'événements et lecteur de session interactif. |
 | **Protocoles asynchrones, Bastion & SFTP** | [`src/protocols/mod.rs`](src/protocols/mod.rs) | SSH2 asynchrone (`russh`), `ProxyJump` (`direct-tcpip`), vérification TOFU, déploiement de clé publique `DeployPublicKey`, SFTP en streaming (`russh-sftp`), Telnet RFC 854, Raw TCP, ConPTY local (`portable-pty`), télémétrie SSH et calculateur CIDR. |
-| **Interface graphique & Cockpit SysAdmin** | [`src/ui/mod.rs`](src/ui/mod.rs) | Interface `egui 0.37` / `eframe 0.37` : thème Dark-Tech, bilinguisme FR/EN, tableau de bord Cockpit, Palette rapide (`Ctrl+K`), migration 1-clic Mot de passe vers Clé, sondes de santé de la flotte, Outils Réseau et panneau SFTP. |
+| **Interface graphique & Cockpit SysAdmin** | [`src/ui/mod.rs`](src/ui/mod.rs) | Interface `egui 0.38` / `eframe 0.38` : thème Dark-Tech, bilinguisme FR/EN, tableau de bord Cockpit, Palette rapide (`Ctrl+K`), migration 1-clic Mot de passe vers Clé, sondes de santé de la flotte, Outils Réseau et panneau SFTP. |
 | **Rendu Terminal par lots & Écran scindé** | [`src/ui/terminal_view.rs`](src/ui/terminal_view.rs) | Rendu optimisé par séquences de texte contiguës (batching), écran scindé horizontal/vertical, mode Broadcast et encodeur VT clavier/souris. |
 | **Journal d'Audit local** | [`src/ui/audit_modal.rs`](src/ui/audit_modal.rs) | Modale d'exploration du journal d'audit, filtres par événement, suivi des durées et exports 1-clic CSV / JSON. |
 | **Lecteur Replay Asciinema** | [`src/ui/replay_modal.rs`](src/ui/replay_modal.rs) | Lecteur Replay de sessions enregistrées avec barre de navigation temporelle et vitesse réglable (`0.5x` à `4x`). |
