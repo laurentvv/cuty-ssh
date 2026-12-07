@@ -12,7 +12,7 @@
 //! manual test checklist without launching PuTTY.
 
 use russh::keys::signature::Verifier;
-use russh::keys::ssh_encoding::Decode;
+use russh::keys::ssh_encoding::{Decode, Decoder};
 use russh::keys::ssh_key::HashAlg;
 use zeroize::Zeroizing;
 
@@ -106,12 +106,12 @@ fn main() {
             let msg_type = answer.get(4).copied().unwrap_or(0);
             println!("[wm] OK — answer len={} msg_type={msg_type}", answer.len());
             if msg_type == 12 {
-                let mut r: &[u8] = &answer[5..];
-                let count = u32::decode(&mut r).unwrap_or(0);
+                let mut dec = Decoder::new(&answer[5..]).expect("ssh-encoding decoder");
+                let count = u32::decode(&mut dec).unwrap_or(0);
                 println!("[wm] {count} key(s):");
                 for _ in 0..count {
-                    let blob = <Vec<u8> as Decode>::decode(&mut r).unwrap_or_default();
-                    let comment = String::decode(&mut r).unwrap_or_default();
+                    let blob = <Vec<u8> as Decode>::decode(&mut dec).unwrap_or_default();
+                    let comment = String::decode(&mut dec).unwrap_or_default();
                     match russh::keys::key::parse_public_key(&blob) {
                         Ok(pk) => println!(
                             "  - {} [{}] comment={comment:?}",

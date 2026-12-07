@@ -502,7 +502,7 @@ pub fn export_to_ppk_v3(key: &PrivateKey, comment: &str) -> Result<Zeroizing<Str
                 ssh_key::private::EcdsaKeypair::NistP384 { private, .. } => private.as_slice(),
                 ssh_key::private::EcdsaKeypair::NistP521 { private, .. } => private.as_slice(),
             };
-            let mp = Mpint::from_positive_bytes(scalar_bytes);
+            let mp = Mpint::from_bytes(scalar_bytes).context("Invalid ECDSA private scalar")?;
             Encode::encode(&mp, &mut *priv_blob).context("Failed to encode ECDSA private blob")?;
         }
         KeypairData::Dsa(kp) => {
