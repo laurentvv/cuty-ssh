@@ -759,8 +759,19 @@ pub async fn authenticate_cli_session(
         let mut key_accepted = false;
         if !cert_path.trim().is_empty() {
             let cert = russh::keys::load_openssh_certificate(cert_path.trim())?;
+            // russh 0.66: for RSA keys the hash sets both the certificate type
+            // in the request and the signature; non-RSA keys carry no hash.
+            let cert_hash = if priv_key_arc.algorithm().is_rsa() {
+                rsa_hash
+            } else {
+                None
+            };
             let res = session
-                .authenticate_openssh_cert(&username, Arc::clone(&priv_key_arc), cert)
+                .authenticate_openssh_cert(
+                    &username,
+                    PrivateKeyWithHashAlg::new(Arc::clone(&priv_key_arc), cert_hash),
+                    cert,
+                )
                 .await?;
             key_accepted = res.success();
         } else {

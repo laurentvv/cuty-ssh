@@ -18,7 +18,7 @@
 
 use hmac::{Hmac, KeyInit, Mac};
 use russh::keys::signature::Signer;
-use russh::keys::ssh_encoding::{Decode, Encode};
+use russh::keys::ssh_encoding::{Decode, Decoder, Encode};
 use russh::keys::ssh_key::private::KeypairData;
 use russh::keys::ssh_key::public::KeyData;
 use russh::keys::ssh_key::{HashAlg, PrivateKey};
@@ -231,7 +231,6 @@ impl NativeAgentCore {
         let Some((&msg_type, rest)) = payload.split_first() else {
             return vec![SSH_AGENT_FAILURE];
         };
-        let mut rest: &[u8] = rest;
         let mut out = Vec::with_capacity(64);
         // Everything but UNLOCK fails while the agent is locked (pageant and
         // russh server behaviour).
@@ -239,34 +238,40 @@ impl NativeAgentCore {
 
         let ok = match msg_type {
             SSH2_AGENTC_REQUEST_IDENTITIES if !locked => self.handle_request_identities(&mut out),
-            SSH2_AGENTC_SIGN_REQUEST if !locked => self.handle_sign_request(&mut rest, &mut out),
-            SSH2_AGENTC_ADD_IDENTITY if !locked => {
-                self.handle_add_identity(&mut rest, false, &mut out)
-            }
+            SSH2_AGENTC_SIGN_REQUEST if !locked => self.handle_sign_request(rest, &mut out),
+            SSH2_AGENTC_ADD_IDENTITY if !locked => self.handle_add_identity(rest, false, &mut out),
             SSH2_AGENTC_ADD_ID_CONSTRAINED if !locked => {
-                self.handle_add_identity(&mut rest, true, &mut out)
+                self.handle_add_identity(rest, true, &mut out)
             }
-            SSH2_AGENTC_REMOVE_IDENTITY if !locked => {
-                self.handle_remove_identity(&mut rest, &mut out)
-            }
+            SSH2_AGENTC_REMOVE_IDENTITY if !locked => self.handle_remove_identity(rest, &mut out),
             SSH2_AGENTC_REMOVE_ALL_IDENTITIES if !locked => self.handle_remove_all(&mut out),
-            SSH_AGENTC_LOCK if !locked => match Zeroizing::new(decode_bytes(&mut rest)) {
-                pass if !pass.is_empty() => {
-                    let mut guard = self.lock_state.write().unwrap_or_else(|e| e.into_inner());
-                    if guard.is_some() {
-                        false
-                    } else if let Some(digest) = LockDigest::new(&pass) {
-                        *guard = Some(digest);
-                        out.push(SSH_AGENT_SUCCESS);
-                        true
-                    } else {
-                        false
+            SSH_AGENTC_LOCK if !locked => {
+                let mut dec = match Decoder::new(rest) {
+                    Ok(d) => d,
+                    Err(_) => return vec![SSH_AGENT_FAILURE],
+                };
+                match Zeroizing::new(decode_bytes(&mut dec)) {
+                    pass if !pass.is_empty() => {
+                        let mut guard = self.lock_state.write().unwrap_or_else(|e| e.into_inner());
+                        if guard.is_some() {
+                            false
+                        } else if let Some(digest) = LockDigest::new(&pass) {
+                            *guard = Some(digest);
+                            out.push(SSH_AGENT_SUCCESS);
+                            true
+                        } else {
+                            false
+                        }
                     }
+                    _ => false,
                 }
-                _ => false,
-            },
+            }
             SSH_AGENTC_UNLOCK if locked => {
-                let attempt = Zeroizing::new(decode_bytes(&mut rest));
+                let attempt = Zeroizing::new(
+                    Decoder::new(rest)
+                        .map(|mut dec| decode_bytes(&mut dec))
+                        .unwrap_or_default(),
+                );
                 let mut guard = self.lock_state.write().unwrap_or_else(|e| e.into_inner());
                 let Some(state) = guard.as_mut() else {
                     return vec![SSH_AGENT_FAILURE];
@@ -308,18 +313,21 @@ impl NativeAgentCore {
         true
     }
 
-    fn handle_sign_request(&self, rest: &mut &[u8], out: &mut Vec<u8>) -> bool {
-        let blob = decode_bytes(rest);
-        let data = decode_bytes(rest);
+    fn handle_sign_request(&self, rest: &[u8], out: &mut Vec<u8>) -> bool {
+        let Ok(mut dec) = Decoder::new(rest) else {
+            return false;
+        };
+        let blob = decode_bytes(&mut dec);
+        let data = decode_bytes(&mut dec);
         // "That hasn't always been there, so we don't complain if we don't
         // find it" — pageant.c: absent flags default to 0, but reject trailing garbage.
-        let flags = if rest.is_empty() {
+        let flags = if dec.is_finished() {
             0
         } else {
-            let Ok(f) = u32::decode(rest) else {
+            let Ok(f) = u32::decode(&mut dec) else {
                 return false;
             };
-            if !rest.is_empty() {
+            if !dec.is_finished() {
                 return false;
             }
             f
@@ -349,11 +357,14 @@ impl NativeAgentCore {
         true
     }
 
-    fn handle_add_identity(&self, rest: &mut &[u8], constrained: bool, out: &mut Vec<u8>) -> bool {
-        let Ok(key_data) = KeypairData::decode(rest) else {
+    fn handle_add_identity(&self, rest: &[u8], constrained: bool, out: &mut Vec<u8>) -> bool {
+        let Ok(mut dec) = Decoder::new(rest) else {
             return false;
         };
-        let Ok(comment) = String::decode(rest) else {
+        let Ok(key_data) = KeypairData::decode(&mut dec) else {
+            return false;
+        };
+        let Ok(comment) = String::decode(&mut dec) else {
             return false;
         };
         let mut expires_at = None;
@@ -361,13 +372,13 @@ impl NativeAgentCore {
             // draft-miller-ssh-agent: reject any constraint the agent cannot
             // strictly enforce (including CONSTRAIN_CONFIRM until an interactive
             // approval UI exists).
-            while !rest.is_empty() {
-                let Ok(tag) = u8::decode(rest) else {
+            while !dec.is_finished() {
+                let Ok(tag) = u8::decode(&mut dec) else {
                     return false;
                 };
                 match tag {
                     CONSTRAIN_LIFETIME => {
-                        let Ok(seconds) = u32::decode(rest) else {
+                        let Ok(seconds) = u32::decode(&mut dec) else {
                             return false;
                         };
                         let Some(deadline) =
@@ -408,8 +419,11 @@ impl NativeAgentCore {
         true
     }
 
-    fn handle_remove_identity(&self, rest: &mut &[u8], out: &mut Vec<u8>) -> bool {
-        let blob = decode_bytes(rest);
+    fn handle_remove_identity(&self, rest: &[u8], out: &mut Vec<u8>) -> bool {
+        let Ok(mut dec) = Decoder::new(rest) else {
+            return false;
+        };
+        let blob = decode_bytes(&mut dec);
         let removed = self.remove_by_blob(&blob);
         out.push(if removed {
             SSH_AGENT_SUCCESS
@@ -476,8 +490,8 @@ fn sign_agent_request(
     }
 }
 
-fn decode_bytes(r: &mut &[u8]) -> Vec<u8> {
-    <Vec<u8> as Decode>::decode(r).unwrap_or_default()
+fn decode_bytes(dec: &mut Decoder<&[u8]>) -> Vec<u8> {
+    <Vec<u8> as Decode>::decode(dec).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -517,9 +531,9 @@ mod tests {
         assert_eq!(resp[0], SSH2_AGENT_IDENTITIES_ANSWER);
         assert_eq!(&resp[1..5], &1u32.to_be_bytes());
         let rest = &resp[5..];
-        let mut r: &[u8] = rest;
-        let blob = <Vec<u8> as Decode>::decode(&mut r).unwrap();
-        let comment = String::decode(&mut r).unwrap();
+        let mut dec = Decoder::new(rest).unwrap();
+        let blob = <Vec<u8> as Decode>::decode(&mut dec).unwrap();
+        let comment = String::decode(&mut dec).unwrap();
         assert!(!blob.is_empty());
         assert_eq!(comment, "test@cuty");
     }
@@ -537,9 +551,10 @@ mod tests {
         Encode::encode(&0u32, &mut body).unwrap();
         let resp = core.process(&body);
         assert_eq!(resp[0], SSH2_AGENT_SIGN_RESPONSE);
-        let mut r: &[u8] = &resp[1..];
-        let sig_bytes = <Vec<u8> as Decode>::decode(&mut r).unwrap();
-        let sig = russh::keys::ssh_key::Signature::decode(&mut sig_bytes.as_slice()).unwrap();
+        let mut dec = Decoder::new(&resp[1..]).unwrap();
+        let sig_bytes = <Vec<u8> as Decode>::decode(&mut dec).unwrap();
+        let mut sig_dec = Decoder::new(sig_bytes.as_slice()).unwrap();
+        let sig = russh::keys::ssh_key::Signature::decode(&mut sig_dec).unwrap();
         use russh::keys::signature::Verifier;
         key.public_key()
             .key_data()

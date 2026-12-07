@@ -504,7 +504,7 @@ mod tests {
         SSH2_AGENTC_REQUEST_IDENTITIES,
     };
     use crate::ssh::ppk::generate_new_ssh_key;
-    use russh::keys::ssh_encoding::Decode;
+    use russh::keys::ssh_encoding::{Decode, Decoder};
 
     fn framed(payload: &[u8]) -> Vec<u8> {
         let mut f = Vec::with_capacity(4 + payload.len());
@@ -559,11 +559,11 @@ mod tests {
         }
         let answer = answer.expect("answer checked in loop");
         assert_eq!(answer[4], SSH2_AGENT_IDENTITIES_ANSWER);
-        let mut r: &[u8] = &answer[5..];
-        assert_eq!(u32::decode(&mut r).unwrap(), 1, "one key expected");
-        let blob = <Vec<u8> as Decode>::decode(&mut r).unwrap();
+        let mut dec = Decoder::new(&answer[5..]).unwrap();
+        assert_eq!(u32::decode(&mut dec).unwrap(), 1, "one key expected");
+        let blob = <Vec<u8> as Decode>::decode(&mut dec).unwrap();
         assert!(!blob.is_empty());
-        assert_eq!(String::decode(&mut r).unwrap(), "wm-e2e");
+        assert_eq!(String::decode(&mut dec).unwrap(), "wm-e2e");
 
         // Scenario 2: a locked agent answers FAILURE over WM too.
         use russh::keys::ssh_encoding::Encode;

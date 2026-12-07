@@ -278,7 +278,7 @@ impl CutySshApp {
                 .stroke(Stroke::new(1.0, Color32::from_rgb(48, 54, 61)))
                 .show(ui, |ui| {
                     let avail_w = (ui.available_width() - 16.0).min(960.0);
-                    let aspect = tex.size_vec2().y / tex.size_vec2().x.max(1.0);
+                    let aspect = tex.resolution_vec2().y / tex.resolution_vec2().x.max(1.0);
                     ui.image((tex.id(), Vec2::new(avail_w, avail_w * aspect)));
                 });
             ui.add_space(6.0);
