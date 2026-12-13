@@ -483,7 +483,7 @@ CI ([`ci.yml`](.github/workflows/ci.yml)) runs the same gate on every push and p
 > Cuty-SSH implements Trust-On-First-Use (TOFU) host key verification: the **first** connection to a new server records its SHA-256 fingerprint, and any later mismatch **blocks the connection** with a MITM alert. Verify fingerprints on first connect on networks you do not control.
 
 - **Secrets at rest**: passwords and key passphrases are encrypted with Windows **DPAPI** (bound to your Windows account) — never stored in plaintext, never written to the Registry or the audit log, and wiped from memory with `zeroize`.
-- **No telemetry**: Cuty-SSH sends nothing to anyone but the hosts you configure — your sessions, plus a reachability check of saved hosts every 45 seconds.
+- **No telemetry**: Cuty-SSH sends nothing to anyone but the hosts of your session list — your sessions, plus a reachability check of every saved session (samples and imported PuTTY sessions included) every 45 seconds.
 - **Privacy policy**: what the application stores, and what it sends where, is detailed in [PRIVACY.md](PRIVACY.md).
 - **Reporting a vulnerability**: please use [GitHub's private vulnerability reporting](https://github.com/laurentvv/cuty-ssh/security/advisories/new) rather than opening a public issue.
 
