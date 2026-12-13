@@ -38,7 +38,7 @@ It bridges the gap between the classic **PuTTY / KiTTY** ecosystem and modern **
 - **Dismiss the cockpit in a gesture**: drag the window past the left edge of your screen — or resize it down to a sliver — and it minimizes to the taskbar while SSH sessions, tunnels and Cuty Agent keep running; a taskbar click brings it back at its last usable size, never off-screen (roll-up banner and always-on-top included).
 
 > [!IMPORTANT]
-> **Zero plaintext secrets on disk** — passwords and key passphrases are stored exclusively through Windows **DPAPI** encryption (bound to your user account) and wiped from memory with `zeroize`. **Zero external binaries** — everything (SSH2, SFTP, terminal, key formats) is implemented in Rust; `putty.exe`/`kitty.exe`/`plink.exe` are never invoked.
+> **Zero plaintext secrets on disk** — passwords and key passphrases are stored exclusively through Windows **DPAPI** encryption (bound to your user account) and held in process memory only while Cuty-SSH is open. **Zero external binaries** — everything (SSH2, SFTP, terminal, key formats) is implemented in Rust; `putty.exe`/`kitty.exe`/`plink.exe` are never invoked.
 
 <details>
 <summary><strong>📑 Table of Contents</strong></summary>
@@ -482,8 +482,8 @@ CI ([`ci.yml`](.github/workflows/ci.yml)) runs the same gate on every push and p
 > [!WARNING]
 > Cuty-SSH implements Trust-On-First-Use (TOFU) host key verification: the **first** connection to a new server records its SHA-256 fingerprint, and any later mismatch **blocks the connection** with a MITM alert. Verify fingerprints on first connect on networks you do not control.
 
-- **Secrets at rest**: passwords and key passphrases are encrypted with Windows **DPAPI** (bound to your Windows account) — never stored in plaintext, never written to the Registry or the audit log, and wiped from memory with `zeroize`.
-- **No telemetry**: Cuty-SSH sends nothing to anyone but the hosts of your session list — your sessions, plus a reachability check of every saved session (samples and imported PuTTY sessions included) every 45 seconds.
+- **Secrets at rest**: passwords and key passphrases are encrypted with Windows **DPAPI** (bound to your Windows account) — never stored in plaintext, never written to the Registry or the audit log. Decrypted passwords stay in process memory while Cuty-SSH is open ([PRIVACY.md](PRIVACY.md), section 3).
+- **No telemetry**: Cuty-SSH sends nothing to anyone but the hosts of your session list and the ones you enter yourself — your sessions, plus a reachability check of every saved session (samples and imported PuTTY sessions included) every 45 seconds.
 - **Privacy policy**: what the application stores, and what it sends where, is detailed in [PRIVACY.md](PRIVACY.md).
 - **Reporting a vulnerability**: please use [GitHub's private vulnerability reporting](https://github.com/laurentvv/cuty-ssh/security/advisories/new) rather than opening a public issue.
 

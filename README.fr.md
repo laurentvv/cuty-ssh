@@ -327,7 +327,7 @@ Options générales :
    - `known_hosts.json` (empreintes de serveurs TOFU SHA-256)
    - `keys/` (clés `.ppk` ou OpenSSH générées ou importées, incluant votre clé principale)
    - `recordings/` (enregistrements de session Asciinema `.cast`)
-   - `audit.jsonl` (journal d'audit des connexions)
+   - `audit_log.json` (journal d'audit des connexions)
 
 ### Option 3 — Compiler depuis les sources
 Nécessite la chaîne de compilation **Rust 2024** (`rustup` stable sur Windows 10/11 x64) :
@@ -371,7 +371,7 @@ L'exécutable compilé est généré dans `target/release/cuty-ssh.exe`.
 
 ## Confidentialité
 
-Cuty-SSH ne collecte aucune donnée personnelle et n'envoie aucune télémétrie : tout ce qu'il enregistre reste sur votre machine, dans `cuty-ssh-portable/`. Le détail (données stockées, protection, transmission, suppression) est dans la [politique de confidentialité](PRIVACY.md) (en anglais).
+Cuty-SSH ne collecte aucune donnée personnelle et n'envoie aucune télémétrie : tout ce qu'il enregistre reste sur votre machine, principalement dans `cuty-ssh-portable/`. Le détail (données stockées, protection, transmission, suppression) est dans la [politique de confidentialité](PRIVACY.md) (en anglais).
 
 ---
 
