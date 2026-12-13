@@ -93,7 +93,7 @@ It bridges the gap between the classic **PuTTY / KiTTY** ecosystem and modern **
 | **Headless CLI Automation & Scripting (`plink` / `ssh` drop-in)** | Limited (`plink.exe`) | OpenSSH CLI | ✅ **Built-in (`--exec`, `--batch`, `-m`, `--sftp-put/get`, `--tunnel`)** |
 | **Integrated Streaming SFTP + Explorer Drag & Drop** | ❌ Separate `psftp` | ❌ | ✅ **Dual-pane Bitvise/WinSCP SFTP, editor watcher, chmod, collision & mirror** |
 | **Live Remote Telemetry Bar (`Load` / `RAM` / `Disk`)** | ❌ | ❌ | ✅ **Non-intrusive header bar** |
-| **Windows DPAPI Hardware-Bound Secret Encryption** | ❌ Plaintext registry | ❌ | ✅ **`CryptProtectData` + `zeroize`** |
+| **Windows DPAPI Account-Bound Secret Encryption** | ❌ Plaintext registry | ❌ | ✅ **`CryptProtectData`** |
 | **TOFU `known_hosts` SHA-256 Fingerprint Manager** | Registry popup | Text file only | ✅ **Visual `Tools ▾ → Known Hosts` modal + MITM alert** |
 | **Split-Screen Terminal (`◫ Split V` / `⊟ Split H`)** | ❌ | ✅ | ✅ **Side-by-side & top-bottom panes** |
 | **Multi-Terminal Keystroke Broadcast (`📡 Broadcast`)** | ❌ | ❌ | ✅ **Simultaneous input with visual badge** |
@@ -212,8 +212,8 @@ Connect to isolated private or DMZ servers transparently through an intermediate
 
 ### 6. Fleet Management, Zero-Trust Edge, Session Recording & Audit Trail
 - **Multi-Terminal Keystroke Broadcast (`📡 Broadcast`)**:
-  - In Split View mode (Vertical or Horizontal), toggle `📡 Broadcast` to mirror every typed character simultaneously across all connected sessions.
-  - Distinct safety indicators (orange `📡 BROADCAST ON` badge) in each terminal header clearly alert you when broadcast mode is armed.
+  - Toggle `📡 Broadcast` to mirror every typed character simultaneously across all connected sessions. Broadcast does not depend on Split View, stays on until you switch it off, and reaches every connected session, including hidden tabs and local shells.
+  - In Split View, an orange `📡 BROADCAST ON` badge in each terminal header shows that broadcast mode is armed.
 - **Session Recording (`🔴 REC`) & Built-in Player (`Tools ▾ → Replay`)**:
   - Record any active SSH or local terminal session on-the-fly into standard **Asciinema v2 (`.cast`)** JSON Lines format stored in `cuty-ssh-portable/recordings/`.
   - Replay recordings anytime with the built-in **`Tools ▾ → ▶ Replay`** modal featuring interactive timeline scrubbing, play/pause controls, and speed multipliers (`0.5x`, `1x`, `2x`, `4x`).

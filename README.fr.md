@@ -65,7 +65,7 @@ Il réconcilie l'écosystème classique **PuTTY / KiTTY** avec les méthodes de 
 | **Automatisation CLI & Scripts Headless (Équivalent `plink` / `ssh`)** | Limité (`plink.exe`) | OpenSSH CLI | ✅ **Intégré (`--exec`, `--batch`, `-m`, `--sftp-put/get`, `--tunnel`)** |
 | **Explorateur SFTP en streaming + Glisser-Déposer** | ❌ `psftp` séparé | ❌ | ✅ **Panneau intégré + flux 64 Ko** |
 | **Télémétrie serveur en direct (`Load` / `RAM` / `Disque`)** | ❌ | ❌ | ✅ **Bandeau d'en-tête non intrusif** |
-| **Chiffrement matériel des secrets (Windows DPAPI)** | ❌ Registre en clair | ❌ | ✅ **`CryptProtectData` + `zeroize`** |
+| **Chiffrement des secrets lié au compte (Windows DPAPI)** | ❌ Registre en clair | ❌ | ✅ **`CryptProtectData`** |
 | **Gestionnaire d'empreintes TOFU `known_hosts` SHA-256** | Popup registre | Fichier texte seul | ✅ **Modale `Outils ▾ → Known Hosts` + alerte MITM** |
 | **Écran scindé (`◫ Split V` / `⊟ Split H`)** | ❌ | ✅ | ✅ **Panneaux côte-à-côte et haut/bas** |
 | **Diffusion des frappes clavier (`📡 Broadcast`)** | ❌ | ❌ | ✅ **Saisie simultanée avec badge de sécurité** |
@@ -174,8 +174,8 @@ Connectez-vous à vos serveurs privés ou en DMZ à travers un serveur interméd
 
 ### 6. Gestion de parc, Passerelles Zero-Trust, Enregistrement & Journal d'Audit
 - **Diffusion des frappes clavier (`📡 Broadcast`)** :
-  - En mode écran scindé (Vertical ou Horizontal), activez le mode Broadcast pour dupliquer vos commandes simultanément sur tous les terminaux ouverts.
-  - Badge de sécurité orange explicite `📡 BROADCAST ON` dans l'en-tête de chaque terminal actif pour éviter les erreurs de saisie involontaires.
+  - Activez le mode Broadcast pour dupliquer vos frappes simultanément sur toutes les sessions connectées. Le mode Broadcast ne dépend pas de l'écran scindé, reste actif jusqu'à sa désactivation et atteint toutes les sessions connectées, y compris les onglets masqués et les shells locaux.
+  - En écran scindé, un badge orange `📡 BROADCAST ON` dans l'en-tête de chaque terminal signale que le mode Broadcast est armé.
 - **Enregistrement de session (`🔴 REC`) & Lecteur Replay (`▶ Replay`)** :
   - Enregistrez vos sessions actives en direct au format standard **Asciinema v2 (`.cast`)** dans `cuty-ssh-portable/recordings/`.
   - Rejouez vos enregistrements à tout moment via le lecteur Replay intégré avec barre de défilement temporelle, pause/lecture et sélecteur de vitesse (`0.5x`, `1x`, `2x`, `4x`).
