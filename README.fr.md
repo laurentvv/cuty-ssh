@@ -122,7 +122,7 @@ Connectez-vous à vos serveurs privés ou en DMZ à travers un serveur interméd
   - Validation automatique Trust-On-First-Use (TOFU) des empreintes SHA-256 des serveurs dans `cuty-ssh-portable/known_hosts.json`.
   - Protection stricte anti-MITM : blocage immédiat avec alerte de sécurité si la clé publique d'un serveur change, avec modale dédiée (`Outils ▾ → Known Hosts`) pour inspecter, copier ou révoquer une empreinte.
 - **Coffre de stockage chiffré par Windows DPAPI** :
-  - Les mots de passe et passphrases enregistrés sont chiffrés sur disque via l'API Windows **DPAPI** (`CryptProtectData` / `CryptUnprotectData`, lié à votre compte utilisateur Windows) avec préfixe `"dpapi:<base64>"` et protection `zeroize` en mémoire.
+  - Les mots de passe et passphrases enregistrés sont chiffrés sur disque via l'API Windows **DPAPI** (`CryptProtectData` / `CryptUnprotectData`, lié à votre compte utilisateur Windows) avec préfixe `"dpapi:<base64>"`.
 - **Télémétrie serveur en direct** :
   - Collecte légère en tâche de fond affichant le nom d'hôte, le noyau Linux, l'uptime, la charge moyenne (`Load`), l'utilisation de la RAM (`free -m`) et l'espace disque racine (`df -P -h /`).
 - **Telnet (RFC 854), Raw TCP & Shell local ConPTY Windows** :

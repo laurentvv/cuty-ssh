@@ -151,7 +151,7 @@ Connect to isolated private or DMZ servers transparently through an intermediate
   - Automatic Trust-On-First-Use (TOFU) verification of server SHA-256 public key fingerprints stored in `cuty-ssh-portable/known_hosts.json`.
   - Strict anti-MITM protection: immediately blocks the connection with a security alert if a server's public key changes, with a dedicated modal (`Tools ▾ → Known Hosts`) to inspect, copy, or revoke fingerprints.
 - **Windows DPAPI Encrypted Credentials Vault**:
-  - Saved passwords and key passphrases are automatically encrypted at rest using Windows **DPAPI** (`CryptProtectData` / `CryptUnprotectData`, bound to the current Windows user account) with `"dpapi:<base64>"` encoding and `zeroize` in-memory protection.
+  - Saved passwords and key passphrases are automatically encrypted at rest using Windows **DPAPI** (`CryptProtectData` / `CryptUnprotectData`, bound to the current Windows user account) with `"dpapi:<base64>"` encoding.
 - **Live Remote Server Telemetry Bar**:
   - Lightweight background SSH telemetry reporting live `hostname`, `kernel`, `uptime`, `load average`, RAM usage (`free -m`), and root filesystem usage (`df -P -h /`) above active SSH terminals.
 - **Telnet (RFC 854), Raw TCP & Local Windows ConPTY Shell**:
