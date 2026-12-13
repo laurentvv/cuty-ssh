@@ -212,8 +212,8 @@ Connect to isolated private or DMZ servers transparently through an intermediate
 
 ### 6. Fleet Management, Zero-Trust Edge, Session Recording & Audit Trail
 - **Multi-Terminal Keystroke Broadcast (`📡 Broadcast`)**:
-  - Toggle `📡 Broadcast` to mirror every typed character simultaneously across all connected sessions. Broadcast does not depend on Split View, stays on until you switch it off, and reaches every connected session, including hidden tabs and local shells.
-  - In Split View, an orange `📡 BROADCAST ON` badge in each terminal header shows that broadcast mode is armed.
+  - Toggle `📡 Broadcast` to mirror every typed character simultaneously across all connected sessions. Broadcast does not depend on Split View, stays on until you switch it off, and reaches every connected session that is not read-only, including hidden tabs and local shells.
+  - When broadcast mode is armed, the `📡 Broadcast` button of the toolbar shows `ON` in red. In Split View, the focused pane's header shows `📡 BROADCAST ON` in red, and both panes get a red frame.
 - **Session Recording (`🔴 REC`) & Built-in Player (`Tools ▾ → Replay`)**:
   - Record any active SSH or local terminal session on-the-fly into standard **Asciinema v2 (`.cast`)** JSON Lines format stored in `cuty-ssh-portable/recordings/`.
   - Replay recordings anytime with the built-in **`Tools ▾ → ▶ Replay`** modal featuring interactive timeline scrubbing, play/pause controls, and speed multipliers (`0.5x`, `1x`, `2x`, `4x`).
