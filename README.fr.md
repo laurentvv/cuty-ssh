@@ -65,7 +65,7 @@ Il réconcilie l'écosystème classique **PuTTY / KiTTY** avec les méthodes de 
 | **Automatisation CLI & Scripts Headless (Équivalent `plink` / `ssh`)** | Limité (`plink.exe`) | OpenSSH CLI | ✅ **Intégré (`--exec`, `--batch`, `-m`, `--sftp-put/get`, `--tunnel`)** |
 | **Explorateur SFTP en streaming + Glisser-Déposer** | ❌ `psftp` séparé | ❌ | ✅ **Panneau intégré + flux 64 Ko** |
 | **Télémétrie serveur en direct (`Load` / `RAM` / `Disque`)** | ❌ | ❌ | ✅ **Bandeau d'en-tête non intrusif** |
-| **Chiffrement matériel des secrets (Windows DPAPI)** | ❌ Registre en clair | ❌ | ✅ **`CryptProtectData` + `zeroize`** |
+| **Chiffrement des secrets lié au compte (Windows DPAPI)** | ❌ Registre en clair | ❌ | ✅ **`CryptProtectData`** |
 | **Gestionnaire d'empreintes TOFU `known_hosts` SHA-256** | Popup registre | Fichier texte seul | ✅ **Modale `Outils ▾ → Known Hosts` + alerte MITM** |
 | **Écran scindé (`◫ Split V` / `⊟ Split H`)** | ❌ | ✅ | ✅ **Panneaux côte-à-côte et haut/bas** |
 | **Diffusion des frappes clavier (`📡 Broadcast`)** | ❌ | ❌ | ✅ **Saisie simultanée avec badge de sécurité** |
@@ -122,7 +122,7 @@ Connectez-vous à vos serveurs privés ou en DMZ à travers un serveur interméd
   - Validation automatique Trust-On-First-Use (TOFU) des empreintes SHA-256 des serveurs dans `cuty-ssh-portable/known_hosts.json`.
   - Protection stricte anti-MITM : blocage immédiat avec alerte de sécurité si la clé publique d'un serveur change, avec modale dédiée (`Outils ▾ → Known Hosts`) pour inspecter, copier ou révoquer une empreinte.
 - **Coffre de stockage chiffré par Windows DPAPI** :
-  - Les mots de passe et passphrases enregistrés sont chiffrés sur disque via l'API Windows **DPAPI** (`CryptProtectData` / `CryptUnprotectData`, lié à votre compte utilisateur Windows) avec préfixe `"dpapi:<base64>"` et protection `zeroize` en mémoire.
+  - Les mots de passe et passphrases enregistrés sont chiffrés sur disque via l'API Windows **DPAPI** (`CryptProtectData` / `CryptUnprotectData`, lié à votre compte utilisateur Windows) avec préfixe `"dpapi:<base64>"`.
 - **Télémétrie serveur en direct** :
   - Collecte légère en tâche de fond affichant le nom d'hôte, le noyau Linux, l'uptime, la charge moyenne (`Load`), l'utilisation de la RAM (`free -m`) et l'espace disque racine (`df -P -h /`).
 - **Telnet (RFC 854), Raw TCP & Shell local ConPTY Windows** :
@@ -174,8 +174,8 @@ Connectez-vous à vos serveurs privés ou en DMZ à travers un serveur interméd
 
 ### 6. Gestion de parc, Passerelles Zero-Trust, Enregistrement & Journal d'Audit
 - **Diffusion des frappes clavier (`📡 Broadcast`)** :
-  - En mode écran scindé (Vertical ou Horizontal), activez le mode Broadcast pour dupliquer vos commandes simultanément sur tous les terminaux ouverts.
-  - Badge de sécurité orange explicite `📡 BROADCAST ON` dans l'en-tête de chaque terminal actif pour éviter les erreurs de saisie involontaires.
+  - Activez le mode Broadcast pour dupliquer vos frappes simultanément sur toutes les sessions connectées. Le mode Broadcast ne dépend pas de l'écran scindé, reste actif jusqu'à sa désactivation et atteint toutes les sessions connectées qui ne sont pas en lecture seule, y compris les onglets masqués et les shells locaux.
+  - Quand le mode Broadcast est armé, le bouton `📡 Broadcast` de la barre d'outils affiche `ON` en rouge. En écran scindé, l'en-tête du panneau actif affiche `📡 BROADCAST ON` en rouge, et les en-têtes des deux panneaux prennent un cadre rouge.
 - **Enregistrement de session (`🔴 REC`) & Lecteur Replay (`▶ Replay`)** :
   - Enregistrez vos sessions actives en direct au format standard **Asciinema v2 (`.cast`)** dans `cuty-ssh-portable/recordings/`.
   - Rejouez vos enregistrements à tout moment via le lecteur Replay intégré avec barre de défilement temporelle, pause/lecture et sélecteur de vitesse (`0.5x`, `1x`, `2x`, `4x`).
@@ -327,7 +327,7 @@ Options générales :
    - `known_hosts.json` (empreintes de serveurs TOFU SHA-256)
    - `keys/` (clés `.ppk` ou OpenSSH générées ou importées, incluant votre clé principale)
    - `recordings/` (enregistrements de session Asciinema `.cast`)
-   - `audit.jsonl` (journal d'audit des connexions)
+   - `audit_log.json` (journal d'audit des connexions)
 
 ### Option 3 — Compiler depuis les sources
 Nécessite la chaîne de compilation **Rust 2024** (`rustup` stable sur Windows 10/11 x64) :
@@ -366,6 +366,12 @@ L'exécutable compilé est généré dans `target/release/cuty-ssh.exe`.
 | **Lecteur Replay Asciinema** | [`src/ui/replay_modal.rs`](src/ui/replay_modal.rs) | Lecteur Replay de sessions enregistrées avec barre de navigation temporelle et vitesse réglable (`0.5x` à `4x`). |
 | **Modale TOFU Known Hosts** | [`src/ui/known_hosts_modal.rs`](src/ui/known_hosts_modal.rs) | Gestionnaire d'empreintes SHA-256 de serveurs TOFU et dialogue d'importation `~/.ssh/config`. |
 | **Guide d'utilisateur illustré intégré** | [`src/ui/help_modal.rs`](src/ui/help_modal.rs) | Modale du guide d'utilisateur bilingue (`📖 Aide`), 9 chapitres illustrés, capture d'écran du Cockpit intégrée et exportateur HTML autonome. |
+
+---
+
+## Confidentialité
+
+Cuty-SSH ne collecte aucune donnée personnelle et n'envoie aucune télémétrie : tout ce qu'il enregistre reste sur votre machine, principalement dans `cuty-ssh-portable/`. Le détail (données stockées, protection, transmission, suppression) est dans la [politique de confidentialité](PRIVACY.md) (en anglais).
 
 ---
 

@@ -38,7 +38,7 @@ It bridges the gap between the classic **PuTTY / KiTTY** ecosystem and modern **
 - **Dismiss the cockpit in a gesture**: drag the window past the left edge of your screen — or resize it down to a sliver — and it minimizes to the taskbar while SSH sessions, tunnels and Cuty Agent keep running; a taskbar click brings it back at its last usable size, never off-screen (roll-up banner and always-on-top included).
 
 > [!IMPORTANT]
-> **Zero plaintext secrets on disk** — passwords and key passphrases are stored exclusively through Windows **DPAPI** encryption (bound to your user account) and wiped from memory with `zeroize`. **Zero external binaries** — everything (SSH2, SFTP, terminal, key formats) is implemented in Rust; `putty.exe`/`kitty.exe`/`plink.exe` are never invoked.
+> **Zero plaintext secrets on disk** — passwords and key passphrases are stored exclusively through Windows **DPAPI** encryption (bound to your user account) and held in process memory only while Cuty-SSH is open. **Zero external binaries** — everything (SSH2, SFTP, terminal, key formats) is implemented in Rust; `putty.exe`/`kitty.exe`/`plink.exe` are never invoked.
 
 <details>
 <summary><strong>📑 Table of Contents</strong></summary>
@@ -93,7 +93,7 @@ It bridges the gap between the classic **PuTTY / KiTTY** ecosystem and modern **
 | **Headless CLI Automation & Scripting (`plink` / `ssh` drop-in)** | Limited (`plink.exe`) | OpenSSH CLI | ✅ **Built-in (`--exec`, `--batch`, `-m`, `--sftp-put/get`, `--tunnel`)** |
 | **Integrated Streaming SFTP + Explorer Drag & Drop** | ❌ Separate `psftp` | ❌ | ✅ **Dual-pane Bitvise/WinSCP SFTP, editor watcher, chmod, collision & mirror** |
 | **Live Remote Telemetry Bar (`Load` / `RAM` / `Disk`)** | ❌ | ❌ | ✅ **Non-intrusive header bar** |
-| **Windows DPAPI Hardware-Bound Secret Encryption** | ❌ Plaintext registry | ❌ | ✅ **`CryptProtectData` + `zeroize`** |
+| **Windows DPAPI Account-Bound Secret Encryption** | ❌ Plaintext registry | ❌ | ✅ **`CryptProtectData`** |
 | **TOFU `known_hosts` SHA-256 Fingerprint Manager** | Registry popup | Text file only | ✅ **Visual `Tools ▾ → Known Hosts` modal + MITM alert** |
 | **Split-Screen Terminal (`◫ Split V` / `⊟ Split H`)** | ❌ | ✅ | ✅ **Side-by-side & top-bottom panes** |
 | **Multi-Terminal Keystroke Broadcast (`📡 Broadcast`)** | ❌ | ❌ | ✅ **Simultaneous input with visual badge** |
@@ -151,7 +151,7 @@ Connect to isolated private or DMZ servers transparently through an intermediate
   - Automatic Trust-On-First-Use (TOFU) verification of server SHA-256 public key fingerprints stored in `cuty-ssh-portable/known_hosts.json`.
   - Strict anti-MITM protection: immediately blocks the connection with a security alert if a server's public key changes, with a dedicated modal (`Tools ▾ → Known Hosts`) to inspect, copy, or revoke fingerprints.
 - **Windows DPAPI Encrypted Credentials Vault**:
-  - Saved passwords and key passphrases are automatically encrypted at rest using Windows **DPAPI** (`CryptProtectData` / `CryptUnprotectData`, bound to the current Windows user account) with `"dpapi:<base64>"` encoding and `zeroize` in-memory protection.
+  - Saved passwords and key passphrases are automatically encrypted at rest using Windows **DPAPI** (`CryptProtectData` / `CryptUnprotectData`, bound to the current Windows user account) with `"dpapi:<base64>"` encoding.
 - **Live Remote Server Telemetry Bar**:
   - Lightweight background SSH telemetry reporting live `hostname`, `kernel`, `uptime`, `load average`, RAM usage (`free -m`), and root filesystem usage (`df -P -h /`) above active SSH terminals.
 - **Telnet (RFC 854), Raw TCP & Local Windows ConPTY Shell**:
@@ -212,8 +212,8 @@ Connect to isolated private or DMZ servers transparently through an intermediate
 
 ### 6. Fleet Management, Zero-Trust Edge, Session Recording & Audit Trail
 - **Multi-Terminal Keystroke Broadcast (`📡 Broadcast`)**:
-  - In Split View mode (Vertical or Horizontal), toggle `📡 Broadcast` to mirror every typed character simultaneously across all connected sessions.
-  - Distinct safety indicators (orange `📡 BROADCAST ON` badge) in each terminal header clearly alert you when broadcast mode is armed.
+  - Toggle `📡 Broadcast` to mirror every typed character simultaneously across all connected sessions. Broadcast does not depend on Split View, stays on until you switch it off, and reaches every connected session that is not read-only, including hidden tabs and local shells.
+  - When broadcast mode is armed, the `📡 Broadcast` button of the toolbar shows `ON` in red. In Split View, the focused pane's header shows `📡 BROADCAST ON` in red, and both pane headers get a red frame.
 - **Session Recording (`🔴 REC`) & Built-in Player (`Tools ▾ → Replay`)**:
   - Record any active SSH or local terminal session on-the-fly into standard **Asciinema v2 (`.cast`)** JSON Lines format stored in `cuty-ssh-portable/recordings/`.
   - Replay recordings anytime with the built-in **`Tools ▾ → ▶ Replay`** modal featuring interactive timeline scrubbing, play/pause controls, and speed multipliers (`0.5x`, `1x`, `2x`, `4x`).
@@ -482,8 +482,9 @@ CI ([`ci.yml`](.github/workflows/ci.yml)) runs the same gate on every push and p
 > [!WARNING]
 > Cuty-SSH implements Trust-On-First-Use (TOFU) host key verification: the **first** connection to a new server records its SHA-256 fingerprint, and any later mismatch **blocks the connection** with a MITM alert. Verify fingerprints on first connect on networks you do not control.
 
-- **Secrets at rest**: passwords and key passphrases are encrypted with Windows **DPAPI** (bound to your Windows account) — never stored in plaintext, never written to the Registry or the audit log, and wiped from memory with `zeroize`.
-- **No telemetry**: Cuty-SSH performs no outbound requests beyond the sessions you open.
+- **Secrets at rest**: passwords and key passphrases are encrypted with Windows **DPAPI** (bound to your Windows account) — never stored in plaintext, never written to the Registry or the audit log. Decrypted passwords stay in process memory while Cuty-SSH is open ([PRIVACY.md](PRIVACY.md), section 3).
+- **No telemetry**: Cuty-SSH sends nothing to anyone but the hosts of your session list and the ones you enter yourself — your sessions, plus a reachability check of every saved session (samples and imported PuTTY sessions included) every 45 seconds.
+- **Privacy policy**: what the application stores, and what it sends where, is detailed in [PRIVACY.md](PRIVACY.md).
 - **Reporting a vulnerability**: please use [GitHub's private vulnerability reporting](https://github.com/laurentvv/cuty-ssh/security/advisories/new) rather than opening a public issue.
 
 ---
