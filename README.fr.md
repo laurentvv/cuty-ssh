@@ -369,6 +369,12 @@ L'exécutable compilé est généré dans `target/release/cuty-ssh.exe`.
 
 ---
 
+## Confidentialité
+
+Cuty-SSH ne collecte aucune donnée personnelle et n'envoie aucune télémétrie : tout ce qu'il enregistre reste sur votre machine, dans `cuty-ssh-portable/`. Le détail (données stockées, protection, transmission, suppression) est dans la [politique de confidentialité](PRIVACY.md) (en anglais).
+
+---
+
 ## Licence
 
 Distribué sous la [**Licence MIT**](LICENSE).
