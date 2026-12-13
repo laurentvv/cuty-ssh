@@ -175,7 +175,7 @@ Connectez-vous à vos serveurs privés ou en DMZ à travers un serveur interméd
 ### 6. Gestion de parc, Passerelles Zero-Trust, Enregistrement & Journal d'Audit
 - **Diffusion des frappes clavier (`📡 Broadcast`)** :
   - Activez le mode Broadcast pour dupliquer vos frappes simultanément sur toutes les sessions connectées. Le mode Broadcast ne dépend pas de l'écran scindé, reste actif jusqu'à sa désactivation et atteint toutes les sessions connectées qui ne sont pas en lecture seule, y compris les onglets masqués et les shells locaux.
-  - Quand le mode Broadcast est armé, le bouton `📡 Broadcast` de la barre d'outils affiche `ON` en rouge. En écran scindé, l'en-tête du panneau actif affiche `📡 BROADCAST ON` en rouge, et les deux panneaux prennent un cadre rouge.
+  - Quand le mode Broadcast est armé, le bouton `📡 Broadcast` de la barre d'outils affiche `ON` en rouge. En écran scindé, l'en-tête du panneau actif affiche `📡 BROADCAST ON` en rouge, et les en-têtes des deux panneaux prennent un cadre rouge.
 - **Enregistrement de session (`🔴 REC`) & Lecteur Replay (`▶ Replay`)** :
   - Enregistrez vos sessions actives en direct au format standard **Asciinema v2 (`.cast`)** dans `cuty-ssh-portable/recordings/`.
   - Rejouez vos enregistrements à tout moment via le lecteur Replay intégré avec barre de défilement temporelle, pause/lecture et sélecteur de vitesse (`0.5x`, `1x`, `2x`, `4x`).
