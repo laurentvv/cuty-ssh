@@ -1,0 +1,8 @@
+# Statically link the CRT (VC runtime + UCRT) into all binaries built for the
+# MSVC target, so the portable exe and the MSI run on clean Windows machines
+# without the Visual C++ Redistributable. Without this, a clean Windows 10/11
+# install reports STATUS_DLL_NOT_FOUND (0xC0000135) at launch because
+# VCRUNTIME140.dll is not part of the operating system (seen in the
+# winget-pkgs validation pipeline for PR 454974).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
