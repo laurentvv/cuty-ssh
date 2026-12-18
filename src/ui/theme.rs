@@ -91,6 +91,14 @@ fn install_fonts(ctx: &Context) {
 }
 
 fn apply_visuals(ctx: &Context) {
+    // Cuty-SSH only defines a dark palette, so pin the theme preference to Dark.
+    // The egui default (`ThemePreference::System`) resolves the active style from the
+    // Windows "Apps dark/light" setting: on a light-themed system the active style
+    // becomes egui's built-in light palette, turning every visuals-driven widget
+    // (plain buttons, dropdowns, …) white while the explicitly painted panels stay
+    // dark — a broken half-light look seen on clean light-mode Windows machines.
+    ctx.set_theme(egui::ThemePreference::Dark);
+
     let mut visuals = egui::Visuals::dark();
     visuals.window_fill = Color32::from_rgb(18, 22, 29);
     visuals.panel_fill = PANEL_BG;
