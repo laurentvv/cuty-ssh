@@ -11,7 +11,7 @@ Cuty-SSH v0.11.4 fixes the one remaining install-time dependency: the binary no 
 
 ### 📦 No Functionality Change
 * No code change: the fix is build configuration only (`rustflags`), so features, CLI flags and session formats are identical to v0.11.3.
-* The binary grows by roughly 1 MB (statically linked runtime) and stays fully portable.
+* The binary grows by roughly 0.25 MB (~230 KB, statically linked runtime) and stays fully portable.
 
 ### ✅ Quality Gate
 * `cargo fmt --check` and `cargo clippy --all-targets` green; `cargo test` 114 passed, 2 ignored (live-server), 4 `test_cli_binary_*` child-process tests fail in the local agent shell only — a documented environment limitation since October 2026, unrelated to this change (they spawn a pre-built exe that this isolated shell cannot launch).
