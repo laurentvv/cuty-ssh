@@ -1,0 +1,5 @@
+# Pin the verification toolchain: builds, clippy and tests must run on this
+# exact compiler locally (agents-common section 1: verification tools pinned to
+# a version). Bump deliberately, one release at a time.
+[toolchain]
+channel = "1.100.1"
