@@ -119,6 +119,7 @@ cargo run
 - [2026-10-17] `schtasks /Create /TR` limit — Windows Task Scheduler truncates `/TR` command strings exceeding 261 characters. Keep interactive GUI capture scripts self-contained with zero CLI arguments to avoid path truncation.
 - [2026-12-07] WiX Toolset v7 (dotnet global tool) — `wix build` fails with `WIX7015` until the Open Source Maintenance Fee EULA is accepted (`wix eula accept wix7`). Accepting it is the user's decision: never run it on their behalf; ask, or offer WiX 5 (no OSMF EULA, same v4 schema). A fresh shell is needed for `wix`/`dotnet` to be on PATH after install — otherwise call `%USERPROFILE%\.dotnet\tools\wix.exe` by full path.
 - [2026-12-07] Release step 4 deploy path — on a machine where `D:\Installation\Outils\cuty-ssh` does not exist (D: may be read-only install media), stage the smoke-test exe in `dist\vX.Y.Z\` (exe/msi/zip are git-ignored), verify its SHA-256 against the release exe, and still wait for the user's explicit OK before `gh release create`.
+- [2026-12-18] winget `InstallerSha256` — the manifest hash must be the SHA-256 of the **installer file itself** (the `.msi`), never of the packaged exe inside it; hashing the exe triggers an immediate msftbot `hashMismatch` on the PR (hit on PR 454974 at v0.11.5). Always compute the hash from the exact file referenced by `InstallerUrl` and cross-check against the downloaded release asset before pushing.
 
 ### References
 - Built-in Illustrated User Guide: `src/ui/help_modal.rs` (`📖 Help / Aide` button in top toolbar)
