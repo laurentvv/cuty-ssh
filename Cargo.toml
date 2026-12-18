@@ -1,6 +1,6 @@
 [package]
 name = "cuty-ssh"
-version = "0.11.4"
+version = "0.11.5"
 edition = "2024"
 description = "Fast, native Windows SSH2, SFTP, Telnet, Raw TCP & ConPTY connection manager built in pure Rust (egui)."
 license = "MIT"
@@ -15,9 +15,9 @@ anyhow = "1.0.105"
 arboard = "3.7.0"
 base64 = "0.23.1"
 chrono = "0.4.45"
-eframe = "0.38.0"
-egui = "0.38.0"
-egui_extras = { version = "0.38.0", features = ["image"] }
+eframe = "0.38.1"
+egui = "0.38.1"
+egui_extras = { version = "0.38.1", features = ["image"] }
 hex = "0.4.3"
 hmac = "0.13.0"
 image = { version = "0.25", default-features = false, features = ["png"] }
@@ -28,17 +28,17 @@ rfd = "0.18.0"
 # pulls aws-lc-rs and a C toolchain). Since 0.66 every algorithm set is
 # feature-gated: the list below mirrors the 0.66 `default` set minus aws-lc-rs,
 # plus key-dsa (legacy DSA support kept for old servers).
-russh = { version = "0.66.1", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "kex-mlkem-nistp", "key-ecdsa", "key-dsa", "key-rsa", "key-mldsa", "key-encryption", "hash-sha1"] }
+russh = { version = "0.66.2", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "kex-mlkem-nistp", "key-ecdsa", "key-dsa", "key-rsa", "key-mldsa", "key-encryption", "hash-sha1"] }
 russh-sftp = "4.0.0"
 # Direct dep for the native agent: russh re-exports ssh-key types but keeps its
 # signing helpers private; we need (&RsaKeypair, Option<HashAlg>) to honour the
-# SSH_AGENT_RSA_SHA2_* agent flags. Version pinned to russh's own (=0.7.0-rc.13).
+# SSH_AGENT_RSA_SHA2_* agent flags. Version pinned to russh's own (=0.7.0).
 # "encryption" enables passphrase-protected OpenSSH key generation (encrypt_with).
-ssh-key = { version = "=0.7.0-rc.13", features = ["ed25519", "p256", "p384", "p521", "rsa", "dsa", "sha1", "encryption"] }
-serde = { version = "1.0.229", features = ["derive"] }
+ssh-key = { version = "=0.7.0", features = ["ed25519", "p256", "p384", "p521", "rsa", "dsa", "sha1", "encryption"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "0.11.2"
-tokio = { version = "1.54.1", features = ["full"] }
+tokio = { version = "1.54.2", features = ["full"] }
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
