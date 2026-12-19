@@ -508,6 +508,13 @@ pub struct CutySshApp {
 
     // Sessions sidebar
     pub show_sidebar: bool,
+    /// Last sidebar width the user actually chose (drag), in egui points.
+    /// egui 0.38 persists the content-driven outer rect (`PanelState`): any
+    /// sidebar section wider than the current size (the quick-connect grid)
+    /// re-inflates the stored size every frame, so a manual drag would snap
+    /// back. We re-clamp the persisted state to this value each frame.
+    /// `0.0` = not initialized yet (read back from the persisted state).
+    pub sidebar_width: f32,
     pub session_filter: String,
     pub quick_host: String,
     pub quick_user: String,
@@ -685,6 +692,7 @@ impl CutySshApp {
             rt,
             config,
             show_sidebar: true,
+            sidebar_width: 0.0,
             session_filter: String::new(),
             quick_host: String::new(),
             quick_user: "ops".to_string(),
@@ -2537,7 +2545,14 @@ impl eframe::App for CutySshApp {
             .frame(egui::Frame::NONE.fill(Color32::from_rgb(11, 14, 20)))
             .show(ui, |ui| {
                 if self.tabs.is_empty() {
-                    self.render_welcome_dashboard(ui);
+                    // Horizontal gutters for the cockpit view: the CentralPanel
+                    // frame is margin-free (terminals want every pixel), so the
+                    // dashboard pads itself instead.
+                    egui::Frame::NONE
+                        .inner_margin(egui::Margin::symmetric(14, 0))
+                        .show(ui, |ui| {
+                            self.render_welcome_dashboard(ui);
+                        });
                 } else {
                     self.render_tabs_bar(ui);
                     let is_sftp_full = self
@@ -3902,6 +3917,37 @@ impl CutySshApp {
                 self.show_sidebar = false;
             }
         }
+
+        // egui 0.38 sizes the panel from its rendered content and persists that
+        // size (`PanelState`): sections wider than the current width (the
+        // quick-connect grid) re-inflate the stored size every frame, so a
+        // manual drag snaps back to the content width (up to max_size) as soon
+        // as the pointer is released. Keep the persisted size equal to the last
+        // width the user chose — the drag result sticks and the sidebar never
+        // inflates itself again.
+        let panel_state_id = ui.scope_id().with("sessions_sidebar_v2");
+        if ui.ctx().is_being_dragged(resize_id) {
+            self.sidebar_width = panel.response.rect.width().clamp(240.0, 450.0);
+        }
+        if self.sidebar_width <= 0.0 {
+            // First frame: adopt the persisted width (survives restarts), else default.
+            self.sidebar_width = egui::PanelState::load(ui.ctx(), panel_state_id)
+                .map(|s| s.outer_rect.width())
+                .unwrap_or(320.0)
+                .clamp(240.0, 450.0);
+        }
+        ui.ctx().data_mut(|d| {
+            if let Some(mut state) = d.get_persisted::<egui::PanelState>(panel_state_id) {
+                let clamped = Rect::from_min_size(
+                    state.outer_rect.min,
+                    Vec2::new(self.sidebar_width, state.outer_rect.height()),
+                );
+                if (state.outer_rect.width() - clamped.width()).abs() > 0.5 {
+                    state.outer_rect = clamped;
+                    d.insert_persisted(panel_state_id, state);
+                }
+            }
+        });
     }
 
     fn render_tabs_bar(&mut self, ui: &mut Ui) {
@@ -5588,12 +5634,16 @@ impl CutySshApp {
                 ui.add_space(18.0);
 
                 // Quick actions: centered under the centered hero title. A plain
-                // `horizontal` (sized to its content) — `horizontal_wrapped`
-                // spans the full width, which defeats vertical_centered. All
-                // four buttons share one width so the row reads as a block.
+                // `horizontal` child spans the full width inside `vertical_centered`,
+                // which defeats the centering — pad the row by half the free space
+                // so the 4-button block sits centered. All buttons share one width
+                // so the row reads as a block.
                 ui.vertical_centered(|ui| {
                     ui.horizontal(|ui| {
                         let btn_w = 180.0;
+                        let total = 4.0 * btn_w + 3.0 * ui.style().spacing.item_spacing.x;
+                        let pad = ((ui.available_width() - total) / 2.0).max(0.0);
+                        ui.add_space(pad);
                         if ui
                             .add_sized(
                                 [btn_w, 36.0],
