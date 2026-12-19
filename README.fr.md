@@ -315,13 +315,20 @@ Options générales :
 
 **Prérequis** : Windows 10 ou 11 (x64). **Aucun prérequis d'exécution** — la runtime Visual C++ est liée statiquement dans le binaire (depuis v0.11.4) ; rien d'autre à installer, même sur une machine Windows toute neuve.
 
-### Option 1 — Installateur Windows (.msi) (Recommandé)
+### Option 1 — winget (Gestionnaire de paquets Windows)
+```powershell
+winget install --id LaurentVolff.Cuty-SSH -e
+```
+- Installe le MSI par utilisateur avec un raccourci **Cuty-SSH** dans le Menu Démarrer.
+- Mise à jour avec **`winget upgrade LaurentVolff.Cuty-SSH`** (les nouvelles releases arrivent sur winget dans les jours qui suivent la release GitHub).
+
+### Option 2 — Installateur Windows (.msi) (Recommandé sans winget)
 - **Téléchargement direct** : Téléchargez et exécutez [**`cuty-ssh-v0.11.6-windows-x64.msi`**](https://github.com/laurentvv/cuty-ssh/releases/download/v0.11.6/cuty-ssh-v0.11.6-windows-x64.msi).
   - S'installe proprement dans `%LOCALAPPDATA%\Programs\Cuty-SSH` sans demande d'élévation administrateur (sans popup UAC).
   - Crée automatiquement un raccourci dans le Menu Démarrer avec l'icône de l'application.
   - Désinstallation propre en 1 clic depuis les Paramètres Windows / Applications installées.
 
-### Option 2 — Binaire autonome portable
+### Option 3 — Binaire autonome portable
 1. Téléchargez **`cuty-ssh.exe`** (ou **`cuty-ssh-v0.11.6-windows-x64.zip`**) depuis la page des [**Releases GitHub**](https://github.com/laurentvv/cuty-ssh/releases/latest).
 2. Déposez `cuty-ssh.exe` dans le dossier de votre choix et lancez-le — aucune installation requise.
 3. Cuty-SSH crée automatiquement un dossier local **`cuty-ssh-portable/`** à côté de l'exécutable :
@@ -331,7 +338,7 @@ Options générales :
    - `recordings/` (enregistrements de session Asciinema `.cast`)
    - `audit_log.json` (journal d'audit des connexions)
 
-### Option 3 — Compiler depuis les sources
+### Option 4 — Compiler depuis les sources
 Nécessite la chaîne de compilation **Rust 2024** (`rustup` stable sur Windows 10/11 x64) :
 
 ```powershell
