@@ -108,6 +108,24 @@ cargo run
 - **The app version is never hardcoded in `src/`**: derive display strings from `env!("CARGO_PKG_VERSION")` (see `src/ui/help_modal.rs`); a hardcoded label read "v0.6" for ten releases.
 
 ### Release checklist (in order, no step skipped)
+
+Fast path: `scripts/release.ps1` automates the mechanical steps and encodes the documented pitfalls (MSI-file hash for `InstallerSha256`, standalone `winget validate` with enforced exit code, static-CRT note protection during version bumps, static-CRT regression check on the built exe, smoke gate on publish):
+
+```powershell
+# 1. on branch chore/release-vX.Y.Z: bump + gates (then fill notes, commit, PR, review, merge)
+.\scripts\release.ps1 -Version X.Y.Z -PrevVersion W.V.U -Phase bump
+# 2. after merge: build exe/zip/msi + extraction verify + print the winget values
+.\scripts\release.ps1 -Version X.Y.Z -Phase build
+# 3. tag on main + push
+.\scripts\release.ps1 -Version X.Y.Z -Phase tag
+# 4. publish (refuses without -SmokeOk — owner's visual OK is mandatory)
+.\scripts\release.ps1 -Version X.Y.Z -Phase publish -SmokeOk
+# 5. winget manifest move/update + validate + push + retitle
+.\scripts\release.ps1 -Version X.Y.Z -PrevVersion W.V.U -Phase winget -ReleaseNotesText "one-line EN summary"
+```
+
+Manual checklist (source of truth; the script only mechanizes it):
+
 1. `chore/release-vX.Y.Z` branch: bump `Cargo.toml` (regenerate `Cargo.lock` via `cargo check`), READMEs, new `RELEASE_NOTES_vX.Y.Z.md`; in the same PR scan `git grep -nE "v0\.[0-9]+" src/` — only `CARGO_PKG_VERSION`-derived text may match. Gates, PR, review, merge.
 2. Tag `vX.Y.Z` on the release merge commit (verify with `git show vX.Y.Z^{}`), push the tag.
 3. Build the artifacts: `cargo build --release`; portable ZIP (`cuty-ssh.exe` + `LICENSE` + both READMEs, flat); WiX MSI (`wix build installer/cuty-ssh.wxs -arch x64 -d Version=X.Y.Z -d CutySshExe=target/release/cuty-ssh.exe -o cuty-ssh-vX.Y.Z-windows-x64.msi`); verify the MSI by administrative extraction (`msiexec /a`): extracted exe `FileVersion` = X.Y.Z and SHA-256 = release exe.
