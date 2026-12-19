@@ -3926,11 +3926,19 @@ impl CutySshApp {
         // width the user chose — the drag result sticks and the sidebar never
         // inflates itself again.
         let panel_state_id = ui.scope_id().with("sessions_sidebar_v2");
-        if ui.ctx().is_being_dragged(resize_id) {
-            self.sidebar_width = panel.response.rect.width().clamp(240.0, 450.0);
+        if ui.ctx().is_being_dragged(resize_id)
+            && let Some(pos) = ui.input(|i| i.pointer.interact_pos())
+        {
+            // Measure from the pointer, like egui's own resize resolution: the
+            // rendered rect can include content overflow (a TextEdit whose
+            // min width is its unwrappable text, for instance) and reading it
+            // would capture the content width instead of the dragged width.
+            self.sidebar_width = (pos.x - panel.response.rect.min.x).clamp(240.0, 450.0);
         }
         if self.sidebar_width <= 0.0 {
-            // First frame: adopt the persisted width (survives restarts), else default.
+            // First frame: adopt the in-session persisted width, else the default.
+            // Session-scoped by design: eframe's `persistence` feature is not
+            // enabled, so egui memory is not written to disk across restarts.
             self.sidebar_width = egui::PanelState::load(ui.ctx(), panel_state_id)
                 .map(|s| s.outer_rect.width())
                 .unwrap_or(320.0)
@@ -5641,7 +5649,9 @@ impl CutySshApp {
                 ui.vertical_centered(|ui| {
                     ui.horizontal(|ui| {
                         let btn_w = 180.0;
-                        let total = 4.0 * btn_w + 3.0 * ui.style().spacing.item_spacing.x;
+                        // 5 spacings: one after the padding space, three between
+                        // the four buttons (none after the last one).
+                        let total = 4.0 * btn_w + 5.0 * ui.style().spacing.item_spacing.x;
                         let pad = ((ui.available_width() - total) / 2.0).max(0.0);
                         ui.add_space(pad);
                         if ui
