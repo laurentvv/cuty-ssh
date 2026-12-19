@@ -390,13 +390,20 @@ General Options:
 - A GPU with **DirectX 12**, Vulkan, or OpenGL support (`wgpu` backend; defaults to DirectX 12, override with `WGPU_BACKEND=vulkan` or `WGPU_BACKEND=gl`).
 - **No runtime prerequisites** — the Visual C++ runtime is statically linked into the binary (since v0.11.4); nothing else to install, even on a clean Windows machine.
 
-### Option 1 — Windows Installer (.msi) (Recommended)
+### Option 1 — winget (Windows Package Manager)
+```powershell
+winget install --id LaurentVolff.Cuty-SSH -e
+```
+- Installs the signed per-user MSI with a **Cuty-SSH** Start Menu shortcut.
+- Updates with **`winget upgrade LaurentVolff.Cuty-SSH`** (new releases land on winget within days of the GitHub release).
+
+### Option 2 — Windows Installer (.msi) (Recommended without winget)
 - **Direct Download**: Download and run [**`cuty-ssh-v0.11.6-windows-x64.msi`**](https://github.com/laurentvv/cuty-ssh/releases/download/v0.11.6/cuty-ssh-v0.11.6-windows-x64.msi).
   - Installs cleanly to `%LOCALAPPDATA%\Programs\Cuty-SSH` without administrator/UAC prompts.
   - Automatically adds a **Cuty-SSH** Start Menu shortcut with application icon.
   - Clean 1-click uninstall from Windows Settings / Installed apps.
 
-### Option 2 — Portable Standalone Binary
+### Option 3 — Portable Standalone Binary
 1. Download **`cuty-ssh.exe`** (or **`cuty-ssh-v0.11.6-windows-x64.zip`**) from the [**GitHub Releases**](https://github.com/laurentvv/cuty-ssh/releases/latest) page.
 2. Place `cuty-ssh.exe` in any folder and run it — zero installation required.
 3. Cuty-SSH automatically creates a local **`cuty-ssh-portable/`** directory next to the executable containing:
@@ -407,7 +414,7 @@ General Options:
    - `Sessions/` (individual portable session files)
    - `recordings/` (Asciinema v2 `.cast` session recordings)
 
-### Option 3 — Build from Source
+### Option 4 — Build from Source
 Requires the **Rust 2024 toolchain** (`rustup` stable on Windows 10/11 x64):
 
 ```powershell
