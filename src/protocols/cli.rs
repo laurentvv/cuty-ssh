@@ -1180,9 +1180,14 @@ async fn sftp_get_file(
     sftp: &SftpSession,
     remote_path: &str,
     local_path: &Path,
+    known_size: Option<u64>,
     show_progress: bool,
 ) -> Result<()> {
-    let expected = sftp.metadata(remote_path).await.ok().and_then(|m| m.size);
+    // Reuse STAT or READDIR attributes. Some servers omit sizes in listings.
+    let expected = match known_size {
+        Some(size) => Some(size),
+        None => sftp.metadata(remote_path).await.ok().and_then(|m| m.size),
+    };
     let total = expected.unwrap_or(0);
 
     if let Ok(meta) = tokio::fs::symlink_metadata(local_path).await
@@ -1373,7 +1378,14 @@ pub async fn run_cli_sftp_get(
                     tokio::fs::create_dir_all(&sub_local).await?;
                     queue.push((sub_remote, sub_local));
                 } else {
-                    sftp_get_file(&sftp, &sub_remote, &sub_local, show_progress).await?;
+                    sftp_get_file(
+                        &sftp,
+                        &sub_remote,
+                        &sub_local,
+                        entry.metadata().size,
+                        show_progress,
+                    )
+                    .await?;
                 }
             }
         }
@@ -1394,7 +1406,14 @@ pub async fn run_cli_sftp_get(
         if let Some(parent) = final_local.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
-        sftp_get_file(&sftp, remote_path, &final_local, show_progress).await?;
+        sftp_get_file(
+            &sftp,
+            remote_path,
+            &final_local,
+            remote_meta.size,
+            show_progress,
+        )
+        .await?;
     }
 
     Ok(0)
@@ -1559,7 +1578,7 @@ mod tests {
         let target = dir.path().join("data");
         std::fs::write(&target, b"old").unwrap();
 
-        let err = sftp_get_file(sftp, "/early-eof.bin", &target, false)
+        let err = sftp_get_file(sftp, "/early-eof.bin", &target, None, false)
             .await
             .unwrap_err();
         assert!(
@@ -1579,7 +1598,14 @@ mod tests {
         let partial_size = part.metadata().unwrap().len();
         assert_eq!(partial_size, 200_000);
 
-        sftp_get_file(sftp, "/complete.bin", &target, false)
+        // A shorter file than advertised by the directory listing must not replace the target.
+        assert!(
+            sftp_get_file(sftp, "/complete.bin", &target, Some(4), false)
+                .await
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&target).unwrap(), b"old");
+        sftp_get_file(sftp, "/complete.bin", &target, Some(3), false)
             .await
             .unwrap();
         assert_eq!(std::fs::read(&target).unwrap(), b"new");
