@@ -7,6 +7,7 @@
 #     version-bumped - they reference the historical introduction release.
 #   * Plain-scalar values with an unquoted ": " are rejected before validate.
 #   * `publish` refuses to run without -SmokeOk (checklist step 4 gate).
+#   * After publication, verify each expected asset by name and upload state.
 #
 # Human gates stay human: branch/PR/review/merge before `tag`, and the
 # owner's smoke-test OK before `publish`.
@@ -245,10 +246,19 @@ switch ($Phase) {
                     --title "Cuty-SSH v$Version" `
                     --notes-file (Join-Path $Repo "RELEASE_NOTES_v$Version.md")
                 if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
-                $assets = gh release view "v$Version" --json assets --jq '.assets[] | "\(.name) \(.state)"'
-                $bad = $assets | Where-Object { $_ -notmatch ' uploaded$' }
-                if ($bad) { throw "Assets not uploaded: $bad" }
-                $assets | Write-Host
+                $result = gh release view "v$Version" --json assets
+                if ($LASTEXITCODE -ne 0) { throw 'gh release view failed' }
+                $assets = ($result | ConvertFrom-Json).assets
+                foreach ($name in @((Split-Path $Msi -Leaf), (Split-Path $Zip -Leaf), 'cuty-ssh.exe')) {
+                    $found = @($assets | Where-Object { $_.name -ceq $name })
+                    if ($found.Count -ne 1 -or $found[0].state -cne 'uploaded') {
+                        throw "Expected one uploaded release asset named $name"
+                    }
+                }
+                foreach ($asset in $assets) {
+                    if ($asset.state -cne 'uploaded') { throw "Asset not uploaded: $($asset.name)" }
+                    Write-Host "$($asset.name) $($asset.state)"
+                }
             }
         } finally { Pop-Location }
     }

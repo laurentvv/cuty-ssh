@@ -1013,6 +1013,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "ssh-key",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",

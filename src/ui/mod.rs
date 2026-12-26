@@ -3578,12 +3578,7 @@ impl CutySshApp {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         for (folder, list) in grouped {
-                            egui::CollapsingHeader::new(
-                                RichText::new(format!("\u{E24A} {} ({})", folder, list.len()))
-                                    .strong()
-                                    .color(Color32::from_rgb(201, 209, 217)),
-                            )
-                            .default_open(true)
+                            session_folder_header(&folder, list.len(), !filter_lower.is_empty())
                             .show(ui, |ui| {
                                 for s in list {
                                     let probe = self.session_probes.get(&s.id);
@@ -10269,6 +10264,45 @@ enum PaletteAction {
     ProbeAll,
     DuplicateActiveTab,
     CloseActiveTab,
+}
+
+fn session_folder_header(
+    folder: &str,
+    count: usize,
+    searching: bool,
+) -> egui::CollapsingHeader<'_> {
+    egui::CollapsingHeader::new(
+        RichText::new(format!("\u{E24A} {folder} ({count})"))
+            .strong()
+            .color(Color32::from_rgb(201, 209, 217)),
+    )
+    // Keep the normal state independent of both search and the displayed count.
+    .id_salt(("session_folder", folder, searching))
+    .open(searching.then_some(true))
+    .default_open(true)
+}
+
+#[test]
+fn session_search_opens_folders_temporarily() {
+    use egui::collapsing_header::CollapsingState;
+    let ctx = egui::Context::default();
+    let frame = |count, searching| {
+        let mut id = egui::Id::NULL;
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            id = session_folder_header("Servers", count, searching)
+                .show(ui, |ui| ui.label("host"))
+                .header_response
+                .id;
+        });
+        output.textures_delta.clear();
+        CollapsingState::load(&ctx, id).unwrap()
+    };
+    let mut folder = frame(1, false);
+    folder.set_open(false);
+    folder.store(&ctx);
+    assert!(frame(1, true).is_open());
+    assert!(!frame(1, false).is_open());
+    assert!(!frame(2, false).is_open());
 }
 
 #[cfg(test)]

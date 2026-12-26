@@ -183,6 +183,7 @@ Connect to isolated private or DMZ servers transparently through an intermediate
 ### 4. Session Organization, Tags (`#tag`) & SysAdmin Network Toolkit
 - **Real-Time Multi-Criteria Search & Session Tags (`#tag`)**:
   - Filter sessions instantaneously as you type by **Name**, **Host / IP**, **Port**, **Username**, **Protocol**, **Folder**, or **`#tag`**.
+  - Searching the sidebar opens matching folders. Clear the search to restore the previous folder state.
   - Assign custom tags (`prod`, `docker`, `db`, `dmz`, `linux`, etc.) in the Session Editor or tag/untag multiple sessions in bulk inside the **Session Manager (`📁 Manager`)**.
 - **Automatic `~/.ssh/config` Importer (`Import ▾ → Sync`) & PuTTY Registry Sync**:
   - Parses standard `~/.ssh/config` files (`Host`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`, `LocalForward`, `RemoteForward`) and imports them with tags and tunnels.
@@ -334,6 +335,8 @@ General Options:
   ```
 
 - **Headless SFTP Transfers (`--sftp-put` & `--sftp-get`)**:
+  Each download uses a temporary file in the destination folder. A failed transfer or early EOF before the advertised size leaves the existing file intact. Recursive downloads replace files individually.
+
   ```powershell
   # Upload a local file to remote destination (shows progress bar on interactive TTY; silent in scripts)
   cuty-ssh.exe --sftp-put ./app.tar.gz /var/www/ -load "Production Server"

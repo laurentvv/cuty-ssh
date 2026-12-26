@@ -149,6 +149,7 @@ Connectez-vous à vos serveurs privés ou en DMZ à travers un serveur interméd
 ### 4. Organisation des sessions, Tags (`#tag`) & Boîte à outils Réseau
 - **Recherche multicritère instantanée & Tags de sessions (`#tag`)** :
   - Filtrez instantanément par Nom, Hôte / IP, Port, Utilisateur, Protocole, Dossier ou `#tag`.
+  - La recherche dans la barre latérale ouvre les dossiers contenant des résultats. Effacez le filtre pour rétablir leur état précédent.
   - Associez des tags personnalisés (`prod`, `dmz`, `db`, `linux`, etc.) ou gérez les tags en lot sur plusieurs sessions via le **Gestionnaire (`📁 Gestionnaire`)**.
 - **Importateur automatique `~/.ssh/config` (`Import ▾ → Sync`) & Synchronisation PuTTY** :
   - Analyse des fichiers `~/.ssh/config` standards (`Host`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`, `LocalForward`, `RemoteForward`) avec import des tags et des tunnels.
@@ -283,6 +284,8 @@ Options générales :
   cuty-ssh.exe --batch --timeout 10 -ssh root@192.168.1.50 -i cle.ppk --exec "df -h"
   ```
 - **Transferts SFTP (`--sftp-put` & `--sftp-get`)** :
+  Chaque téléchargement utilise un fichier temporaire dans le dossier de destination. En cas d’échec ou si le transfert se termine avant la taille annoncée, le fichier existant reste intact. En mode récursif, le remplacement se fait fichier par fichier.
+
   ```powershell
   cuty-ssh.exe --sftp-put ./app.tar.gz /var/www/ -load "Serveur Production"
   cuty-ssh.exe --sftp-get /var/log/syslog ./syslog.log -ssh root@host -pw "secret"
