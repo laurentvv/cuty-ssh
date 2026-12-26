@@ -5,7 +5,7 @@
 #     any commit (a pipe would mask failures).
 #   * The static-CRT README notes ("since vX.Y.Z" / "depuis vX.Y.Z") are never
 #     version-bumped - they reference the historical introduction release.
-#   * Plain-scalar values with an unquoted ": " are rejected before validate.
+#   * WinGet uses quoted release notes and verifies the published MSI.
 #   * `publish` refuses to run without -SmokeOk (checklist step 4 gate).
 #   * After publication, verify each expected asset by name and upload state.
 #
@@ -17,17 +17,17 @@
 #   .\scripts\release.ps1 -Version 0.11.7 -Phase build
 #   .\scripts\release.ps1 -Version 0.11.7 -Phase tag
 #   .\scripts\release.ps1 -Version 0.11.7 -Phase publish -SmokeOk
-#   .\scripts\release.ps1 -Version 0.11.7 -PrevVersion 0.11.6 -Phase winget `
+#   .\scripts\release.ps1 -Version 0.11.7 -WingetWorktree <fork-checkout> -Phase winget `
 #       [-ReleaseNotesText "one-line EN summary"] [-DryRun]
 #
 # Prereqs on PATH: git, gh, cargo, wix, winget, and dumpbin from MSVC.
 param(
-    [Parameter(Mandatory = $true)][string]$Version,
+    [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [Parameter(Mandatory = $true)][ValidateSet('bump', 'build', 'tag', 'publish', 'winget')][string]$Phase,
     [string]$PrevVersion,
+    [string[]]$Changes,
     [string]$ReleaseNotesText,
-    [string]$WingetWorktree = 'D:\GIT\winget-pr-454974',
-    [string]$WingetBranch = 'LaurentVolff.Cuty-SSH-0.3.0-69770feb-e708-40fc-acea-660cf7673edc',
+    [string]$WingetWorktree = $env:CUTY_WINGET_WORKTREE,
     [switch]$SmokeOk,
     [switch]$DryRun
 )
@@ -64,7 +64,7 @@ function Get-MsiProperty([string]$msiPath, [string]$property) {
     $wi = New-Object -ComObject WindowsInstaller.Installer
     $db = $wi.OpenDatabase($msiPath, 0)
     $view = $db.OpenView("SELECT Property, Value FROM Property")
-    $view.Execute()
+    $null = $view.Execute()
     while ($r = $view.Fetch()) {
         if ($r.StringData(1) -eq $property) { return $r.StringData(2) }
     }
@@ -86,17 +86,17 @@ switch ($Phase) {
             $dirty = git status --porcelain
             if ($dirty) { throw "Working tree is dirty; commit or stash first" }
 
-            if (-not $PrevVersion) {
-                $m = Select-String -Path 'Cargo.toml' -Pattern '^version = "(.+)"'
-                $PrevVersion = $m.Matches[0].Groups[1].Value
-                if ($PrevVersion -eq $Version) { Write-Host 'Cargo.toml already at target version; bump skipped.'; $PrevVersion = '' }
+            $current = (Select-String -Path 'Cargo.toml' -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+            if (!$PrevVersion) { $PrevVersion = $current }
+            if ($current -ne $PrevVersion -or [version]$Version -le [version]$current) {
+                throw 'Expected the current Cargo version and a higher target version'
             }
 
             # Cargo.toml + Cargo.lock (cargo check regenerates the lock).
             if (Assert-NotDry "bump Cargo.toml $PrevVersion -> $Version") {
-                (Get-Content 'Cargo.toml' -Raw) -replace "version = `"$PrevVersion`"", "version = `"$Version`"" |
+                (Get-Content 'Cargo.toml' -Raw) -replace '(?m)^version = "[^"]+"', "version = `"$Version`"" |
                     Set-Content 'Cargo.toml' -NoNewline -Encoding utf8
-                cargo check 2>&1 | Select-Object -Last 1 | Write-Host
+                cargo check
                 if ($LASTEXITCODE -ne 0) { throw 'cargo check failed after version bump' }
             }
 
@@ -127,8 +127,12 @@ switch ($Phase) {
 
 <bullets - what changed and why>
 
+## Changes since $prevTag
+
+$($Changes -join "`n")
+
 ### - Quality Gate
-* cargo fmt --check, cargo clippy --all-targets and cargo test green (114 passed, 2 ignored; 4 test_cli_binary_* environment failures documented since 2026-10-22).
+* <record the actual results and any ignored tests>
 
 ---
 
@@ -153,6 +157,7 @@ switch ($Phase) {
             New-Item -ItemType Directory -Force -Path $Dist | Out-Null
             Run-Checked 'cargo' @('fmt', '--check') 'gate fmt' (Join-Path $Dist 'gate-fmt.log')
             Run-Checked 'cargo' @('clippy', '--all-targets') 'gate clippy' (Join-Path $Dist 'gate-clippy.log')
+            Run-Checked 'cargo' @('build') 'build CLI for integration tests' (Join-Path $Dist 'gate-build.log')
             Run-Checked 'cargo' @('test') 'gate test' (Join-Path $Dist 'gate-test.log')
             Write-Host 'bump phase done. Fill the release notes, commit, open the PR, review, merge.'
         } finally { Pop-Location }
@@ -173,6 +178,7 @@ switch ($Phase) {
             if (-not $dumpbin) { throw 'dumpbin.exe not found under Visual Studio' }
             $depLog = Join-Path $Dist 'dependents.txt'
             & $dumpbin.FullName /DEPENDENTS $Exe 2>$null | Out-File $depLog
+            if ($LASTEXITCODE) { throw 'dumpbin dependency check failed' }
             if (Select-String -Path $depLog -Pattern 'VCRUNTIME|MSVCP' -Quiet) {
                 throw 'Static-CRT regression: VCRUNTIME/MSVCP import found in the release exe'
             }
@@ -194,9 +200,10 @@ switch ($Phase) {
                 if ($LASTEXITCODE -ne 0) { throw 'wix build failed' }
             }
 
-            $verify = Join-Path $Dist 'msi-verify'
+            $verify = Join-Path $Dist ('msi-verify-' + [guid]::NewGuid().ToString('N'))
             if (Assert-NotDry "msiexec /a extract to $verify") {
-                Start-Process msiexec.exe -ArgumentList '/a', $Msi, '/qn', "TARGETDIR=$verify" -Wait
+                $extract = Start-Process msiexec.exe -ArgumentList "/a `"$Msi`" /qn TARGETDIR=`"$verify`"" -Wait -PassThru -WindowStyle Hidden
+                if ($extract.ExitCode) { throw "MSI extraction failed ($($extract.ExitCode))" }
                 $extracted = Get-ChildItem $verify -Recurse -Filter 'cuty-ssh.exe' | Select-Object -First 1
                 if (-not $extracted) { throw 'MSI extraction produced no exe' }
                 $fv = (Get-Item $extracted.FullName).VersionInfo.FileVersion
@@ -221,10 +228,13 @@ switch ($Phase) {
         try {
             $branch = git branch --show-current
             if ($branch -ne 'main') { throw "tag phase runs on main (current: '$branch')" }
-            git fetch origin 2>&1 | Out-Null
-            git merge --ff-only origin/main
+            $remote = git ls-remote origin refs/heads/main
+            if ($LASTEXITCODE -or ($remote -split '\s+')[0] -ne (git rev-parse HEAD)) { throw 'Update main before tagging' }
+            $current = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+            if ($current -ne $Version -or (git status --porcelain)) { throw 'Expected a clean release commit for this version' }
             if (Assert-NotDry "tag v$Version on $(git rev-parse --short HEAD) + push") {
                 git tag "v$Version"
+                if ($LASTEXITCODE) { throw 'Cannot create tag' }
                 git show "v$Version^{}" --no-patch --oneline
                 git push origin "v$Version"
                 if ($LASTEXITCODE -ne 0) { throw 'tag push failed' }
@@ -239,10 +249,16 @@ switch ($Phase) {
         }
         Push-Location $Repo
         try {
-            # The bare cuty-ssh.exe release asset is staged in the repo root.
-            Copy-Item $Exe (Join-Path $Repo 'cuty-ssh.exe') -Force
+            $notes = Join-Path $Repo "RELEASE_NOTES_v$Version.md"
+            if (Select-String -Path $notes -Pattern '<one-line summary>|<bullets|<record the actual results' -Quiet) {
+                throw 'Finish the release notes before publishing'
+            }
+            $tagCommit = git rev-parse "v$Version^{commit}"
+            if ($LASTEXITCODE -or $tagCommit -ne (git rev-parse HEAD)) { throw 'Expected the tagged release checkout' }
+            $bare = Join-Path $Repo 'cuty-ssh.exe'
             if (Assert-NotDry "gh release create v$Version (msi + zip + bare exe)") {
-                gh release create "v$Version" $Msi, $Zip, (Join-Path $Repo 'cuty-ssh.exe') `
+                Copy-Item $Exe $bare -Force
+                gh release create "v$Version" $Msi $Zip $bare --verify-tag `
                     --title "Cuty-SSH v$Version" `
                     --notes-file (Join-Path $Repo "RELEASE_NOTES_v$Version.md")
                 if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
@@ -265,63 +281,8 @@ switch ($Phase) {
 
     # ---------------------------------------------------------------- winget
     'winget' {
-        if (-not $PrevVersion) { throw 'winget phase needs -PrevVersion (the currently published version folder, e.g. 0.11.6)' }
-        $manifests = Join-Path $WingetWorktree "manifests\l\LaurentVolff\Cuty-SSH"
-        $msiSha = Get-FileSha256 $Msi
-        $productCode = Get-MsiProperty $Msi 'ProductCode'
-        $date = Get-Date -Format 'yyyy-MM-dd'
-
-        if (-not (Test-Path $manifests)) { throw "Winget worktree not found: $WingetWorktree" }
-        Push-Location $WingetWorktree
-        try {
-            $dirty = git status --porcelain
-            if ($dirty) { throw "Winget worktree dirty: $dirty" }
-            if (-not (Test-Path (Join-Path $manifests $PrevVersion))) {
-                throw "Folder $PrevVersion not found under $manifests"
-            }
-
-            if (Assert-NotDry "git mv $PrevVersion -> $Version folder") {
-                git mv (Join-Path $manifests $PrevVersion) (Join-Path $manifests $Version)
-            }
-            $m = Join-Path $manifests $Version
-            $installer = Join-Path $m 'LaurentVolff.Cuty-SSH.installer.yaml'
-            $locale = Join-Path $m 'LaurentVolff.Cuty-SSH.locale.en-US.yaml'
-            $versionYaml = Join-Path $m 'LaurentVolff.Cuty-SSH.yaml'
-
-            if (Assert-NotDry 'manifest edits (version, url, MSI hash, ProductCode, date)') {
-                foreach ($file in @($installer, $locale, $versionYaml)) {
-                    (Get-Content $file -Raw) -replace [regex]::Escape($PrevVersion), $Version |
-                        Set-Content $file -NoNewline -Encoding utf8
-                }
-                (Get-Content $installer -Raw) `
-                    -replace 'InstallerSha256: [0-9A-Fa-f]{64}', "InstallerSha256: $msiSha" `
-                    -replace "ProductCode: '\{[0-9A-Fa-f-]+\}'", "ProductCode: '{$productCode}'" `
-                    -replace 'ReleaseDate: \d{4}-\d{2}-\d{2}', "ReleaseDate: $date" |
-                    Set-Content $installer -NoNewline -Encoding utf8
-                if ($ReleaseNotesText) {
-                    if ($ReleaseNotesText -match ': ') {
-                        throw 'ReleaseNotesText contains an unquoted ": " - reword it (YAML plain scalar pitfall)'
-                    }
-                    (Get-Content $locale -Raw) -replace '(?m)^ReleaseNotes: .*', "ReleaseNotes: $ReleaseNotesText" |
-                        Set-Content $locale -NoNewline -Encoding utf8
-                } else {
-                    Write-Host 'NOTE: -ReleaseNotesText not given; update the ReleaseNotes line in the locale manifest by hand.'
-                }
-                foreach ($file in @($installer, $locale, $versionYaml)) { Ensure-TrailingNewline $file }
-            }
-
-            # winget validate - STANDALONE, exit code enforced (never piped).
-            winget validate $m
-            if ($LASTEXITCODE -ne 0) { throw "winget validate failed (exit $LASTEXITCODE) - commit aborted" }
-
-            if (Assert-NotDry 'commit + push + retitle') {
-                git add -A
-                git commit -m "Update to version $Version"
-                git push origin "HEAD:refs/heads/$WingetBranch"
-                if ($LASTEXITCODE -ne 0) { throw 'push failed' }
-                gh pr edit 454974 --repo microsoft/winget-pkgs --title "New package: LaurentVolff.Cuty-SSH version $Version"
-                Write-Host 'winget phase done. Post the moderator comment by hand (release highlights).'
-            }
-        } finally { Pop-Location }
+        if (!$ReleaseNotesText) { throw 'Supply -ReleaseNotesText' }
+        & "$PSScriptRoot/submit-winget.ps1" -Version $Version -Msi $Msi `
+            -ReleaseNotesText $ReleaseNotesText -WingetWorktree $WingetWorktree -DryRun:$DryRun
     }
 }
