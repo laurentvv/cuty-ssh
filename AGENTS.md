@@ -109,19 +109,25 @@ cargo run
 
 ### Release checklist (in order, no step skipped)
 
+After each verified PR merge to main, finish branch cleanup, then run `pwsh -File scripts/after-merge.ps1 -PullRequest <number>` locally. This is the repository's post-merge step for the PR skill. For merges made outside the local agent, run it on the next release request. No GitHub Actions. Default to the next patch version unless the owner specifies another version. A merged `chore/release-v*` PR resumes the current release at the tag step and must never start another version bump.
+
+Review all changes since the latest published tag, including earlier unreleased PRs. Write user-facing English highlights and actual test results in the generated notes. Follow the normal PR review and authorization rules for the version branch. Never publish before the owner's visual approval. Once GitHub assets are verified, prepare the WinGet update immediately. Use a clean fork checkout via `CUTY_WINGET_WORKTREE`. Submit a new version PR after approval, preserve previous manifests, and report its URL. A submitted PR is pending until Microsoft accepts it and the catalog exposes the version.
+
 Fast path: `scripts/release.ps1` automates the mechanical steps and encodes the documented pitfalls (MSI-file hash for `InstallerSha256`, standalone `winget validate` with enforced exit code, static-CRT note protection during version bumps, static-CRT regression check on the built exe, smoke gate on publish):
 
 ```powershell
-# 1. on branch chore/release-vX.Y.Z: bump + gates (then fill notes, commit, PR, review, merge)
-.\scripts\release.ps1 -Version X.Y.Z -PrevVersion W.V.U -Phase bump
-# 2. after merge: build exe/zip/msi + extraction verify + print the winget values
-.\scripts\release.ps1 -Version X.Y.Z -Phase build
-# 3. tag on main + push
+# 1. from updated main: inspect, then prepare the version branch and notes
+pwsh -File scripts/after-merge.ps1 -PullRequest <number> -DryRun
+pwsh -File scripts/after-merge.ps1 -PullRequest <number>
+# 2. after review and merge of the release PR: tag on main + push
 .\scripts\release.ps1 -Version X.Y.Z -Phase tag
+# 3. build exe/zip/msi + extraction verify, then deploy for smoke testing
+.\scripts\release.ps1 -Version X.Y.Z -Phase build
 # 4. publish (refuses without -SmokeOk — owner's visual OK is mandatory)
 .\scripts\release.ps1 -Version X.Y.Z -Phase publish -SmokeOk
-# 5. winget manifest move/update + validate + push + retitle
-.\scripts\release.ps1 -Version X.Y.Z -PrevVersion W.V.U -Phase winget -ReleaseNotesText "one-line EN summary"
+# 5. verify the published MSI, generate and validate, then submit after approval
+.\scripts\release.ps1 -Version X.Y.Z -Phase winget -ReleaseNotesText "one-line EN summary" -DryRun
+.\scripts\release.ps1 -Version X.Y.Z -Phase winget -ReleaseNotesText "one-line EN summary"
 ```
 
 Manual checklist (source of truth; the script only mechanizes it):
@@ -132,7 +138,10 @@ Manual checklist (source of truth; the script only mechanizes it):
 4. **Deploy and wait for the user's smoke test BEFORE publishing**: install the fresh exe in `D:\Installation\Outils\cuty-ssh` (rename the working exe to `cuty-ssh.exe.bak-<date>-<label>`, copy the new one, verify SHA-256; never touch `cuty-ssh-portable/`), then wait for the user's explicit visual OK (About dialog, guide title, main flows). `gh release create` without that OK is a process bug — v0.11.0 shipped a stale guide title because this step was skipped.
 5. Publish only then: `gh release create vX.Y.Z <msi> <zip> cuty-ssh.exe --title "..." --notes-file RELEASE_NOTES_vX.Y.Z.md` (the bare `cuty-ssh.exe` asset must exist in the repo root first); verify the three assets report `uploaded`, and archive the msi/zip in `dist/`.
 
+6. Submit the WinGet update against `microsoft/winget-pkgs` using the latest actual catalog version as the template. Verify the downloaded MSI hash against the local installer and run standalone `winget validate` before pushing. Record the PR URL and verify catalog availability separately.
+
 ### Pitfalls & lessons (dated format)
+- [2026-12-26] WinGet updates — the initial PR title said 0.11.6 while the upstream folder was 0.11.5. Read version folders from the upstream tree, never infer them from GitHub release tags or PR titles.
 - [2026-10-17] GUI verification — the agent's shell runs on an isolated desktop: `EnumWindows`/`MainWindowHandle` see no window at all (not even the IDE), so "no window found" proves nothing. Verify visually by running a probe script on the interactive desktop (`schtasks /Create ... /IT` + `/Run`, then delete the task) that dumps the app's windows and saves a screenshot. Exit code `0xc000013a` in the user's terminal = Ctrl+C / console closed, not a crash.
 - [2026-10-17] `schtasks /Create /TR` limit — Windows Task Scheduler truncates `/TR` command strings exceeding 261 characters. Keep interactive GUI capture scripts self-contained with zero CLI arguments to avoid path truncation.
 - [2026-12-07] WiX Toolset v7 (dotnet global tool) — `wix build` fails with `WIX7015` until the Open Source Maintenance Fee EULA is accepted (`wix eula accept wix7`). Accepting it is the user's decision: never run it on their behalf; ask, or offer WiX 5 (no OSMF EULA, same v4 schema). A fresh shell is needed for `wix`/`dotnet` to be on PATH after install — otherwise call `%USERPROFILE%\.dotnet\tools\wix.exe` by full path.
