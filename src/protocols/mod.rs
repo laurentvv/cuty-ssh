@@ -2311,6 +2311,15 @@ pub(crate) fn write_mark_of_the_web(path: &Path) {
     }
 }
 
+fn check_download_size(expected: Option<u64>, received: u64) -> Result<()> {
+    if let Some(size) = expected
+        && received < size
+    {
+        anyhow::bail!("Incomplete SFTP download: received {received} of {size} bytes");
+    }
+    Ok(())
+}
+
 async fn download_sftp_file(
     sftp: &SftpSession,
     remote_path: &str,
@@ -2393,11 +2402,9 @@ async fn download_sftp_file(
     }
     local_file.flush().await?;
     drop(local_file);
-    if tokio::fs::metadata(local_path).await.is_ok() {
-        let _ = tokio::fs::remove_file(local_path).await;
-    }
+    check_download_size(Some(total), transferred)?;
+    write_mark_of_the_web(&part_path);
     tokio::fs::rename(&part_path, local_path).await?;
-    write_mark_of_the_web(local_path);
     let _ = evt_tx.send(BackendEvent::SftpProgress {
         filename,
         transferred,
@@ -3531,7 +3538,12 @@ mod sftp_test_server {
 
         async fn stat(&mut self, id: u32, path: String) -> Result<Attrs, Self::Error> {
             let md = std::fs::metadata(self.map(&path)).map_err(|_| StatusCode::NoSuchFile)?;
-            Ok(Self::fs_attrs(id, &md))
+            let mut reply = Self::fs_attrs(id, &md);
+            // Simulate a file shrinking between STAT and OPEN, regardless of read size.
+            if path == "/early-eof.bin" {
+                reply.attrs.size = Some(md.len() + 1);
+            }
+            Ok(reply)
         }
 
         async fn rename(

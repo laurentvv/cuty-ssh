@@ -1182,12 +1182,8 @@ async fn sftp_get_file(
     local_path: &Path,
     show_progress: bool,
 ) -> Result<()> {
-    let total = sftp
-        .metadata(remote_path)
-        .await
-        .ok()
-        .and_then(|m| m.size)
-        .unwrap_or(0);
+    let expected = sftp.metadata(remote_path).await.ok().and_then(|m| m.size);
+    let total = expected.unwrap_or(0);
 
     if let Ok(meta) = tokio::fs::symlink_metadata(local_path).await
         && meta.file_type().is_symlink()
@@ -1203,9 +1199,15 @@ async fn sftp_get_file(
         .await
         .with_context(|| format!("Failed to open remote file '{}' for reading", remote_path))?;
 
-    let mut local_file = tokio::fs::File::create(local_path)
-        .await
-        .with_context(|| format!("Failed to create local file '{}'", local_path.display()))?;
+    // Keep CLI jobs independent of each other and of the GUI's resumable partial.
+    let parent = local_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let (file, staging) = tempfile::NamedTempFile::new_in(parent)
+        .with_context(|| format!("Failed to stage '{}'", local_path.display()))?
+        .into_parts();
+    let mut local_file = tokio::fs::File::from_std(file);
 
     let raw_filename = local_path
         .file_name()
@@ -1240,14 +1242,18 @@ async fn sftp_get_file(
 
     local_file.flush().await?;
     drop(local_file);
-    crate::protocols::write_mark_of_the_web(local_path);
+    super::check_download_size(expected, transferred)?;
+    super::write_mark_of_the_web(&staging);
+    staging
+        .persist(local_path)
+        .with_context(|| format!("Failed to replace '{}'", local_path.display()))?;
 
     if show_progress {
         let elapsed = start_time.elapsed().as_secs_f32().max(0.01);
         eprintln!(
             "\r[SFTP] Downloaded {} ({}) in {:.2}s                 ",
             filename,
-            format_bytes(total),
+            format_bytes(transferred),
             elapsed
         );
     }
@@ -1539,6 +1545,47 @@ pub async fn run_cli(invocation: CliInvocation) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn sftp_download_preserves_destination_on_early_eof() {
+        use crate::protocols::{download_sftp_file, sftp_test_server};
+        let (port, root) = sftp_test_server::start().await;
+        std::fs::write(root.join("early-eof.bin"), vec![1; 200_000]).unwrap();
+        std::fs::write(root.join("complete.bin"), b"new").unwrap();
+        let (session, events, _rx) = sftp_test_server::connect_sftp(port).await;
+        let guard = session.lock().await;
+        let sftp = guard.as_ref().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("data");
+        std::fs::write(&target, b"old").unwrap();
+
+        let err = sftp_get_file(sftp, "/early-eof.bin", &target, false)
+            .await
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("Incomplete SFTP download"),
+            "{err}"
+        );
+        assert_eq!(std::fs::read(&target).unwrap(), b"old");
+        assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+
+        assert!(
+            download_sftp_file(sftp, "/early-eof.bin", &target, &events)
+                .await
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&target).unwrap(), b"old");
+        let part = dir.path().join("data.cutypart");
+        let partial_size = part.metadata().unwrap().len();
+        assert_eq!(partial_size, 200_000);
+
+        sftp_get_file(sftp, "/complete.bin", &target, false)
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"new");
+        assert_eq!(part.metadata().unwrap().len(), partial_size);
+        std::fs::remove_dir_all(root).ok();
+    }
 
     #[test]
     fn test_parse_tunnel_spec_valid() {
